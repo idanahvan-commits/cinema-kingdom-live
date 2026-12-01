@@ -3109,6 +3109,7 @@ const v86NasaSpawn={x:0,z:43,yaw:Math.PI,state:'outside'};
 const V_MALL_Z=570,V_MALL_OFFSET=190,V_MALL_HALF_WIDTH=9.7;
 function vMallX(){return royalRoadX(V_MALL_Z)+1.5*V832_LANE_WIDTH+V_MALL_OFFSET;}
 let vMallActive=false,vMallEntering=false,vMallCovered=false,vMallRide='',vMallTicket=0,vMallTimer=0,vMallCoverTimer=0,vMallAbort=null,vMallFrame=null,vMallLeaving=false;
+let vMallInitTicket=-1;
 const vMallLayer=document.getElementById('mall-world-layer'),vMallCross=document.getElementById('mall-crossing'),vMallStatus=document.getElementById('mall-cross-status'),vMallHost=document.getElementById('mall-frame-host');
 function vMallCrossed(previousZ,p){
  return loadersDone&&zone==='exterior'&&!seated&&!v86NasaEntering&&!v86NasaActive&&!vMallEntering&&!vMallActive&&!vMallLeaving&&!v836Boarding&&!v837Exiting&&!v855RoomSeatingLocked()&&previousZ<V_MALL_Z&&p.z>=V_MALL_Z&&Math.abs(p.x-vMallX())<=V_MALL_HALF_WIDTH;
@@ -3129,6 +3130,14 @@ function vMallFailure(ticket,message){
  if(ticket!==vMallTicket||!vMallEntering)return;
  vMallClearTimers();vMallTicket++;if(vMallFrame){vMallFrame.remove();vMallFrame=null;}
  vMallStatus.textContent=message;
+}
+// Mall V13 waits for curr-init before it creates its scene. The iframe's
+// load event alone means the HTML has loaded, not that the world is ready.
+function vMallSendInit(ticket){
+ if(ticket!==vMallTicket||!vMallEntering||!vMallFrame?.contentWindow||vMallInitTicket===ticket)return;
+ vMallInitTicket=ticket;
+ try{vMallFrame.contentWindow.postMessage({type:'curr-init',avatar:Number(selected)||0},location.origin==='null'?'*':location.origin);}
+ catch(e){vMallInitTicket=-1;console.warn('Mall init:',e);}
 }
 function vMallReveal(ticket){
  if(ticket!==vMallTicket||!vMallEntering||!vMallFrame)return;
@@ -3151,7 +3160,7 @@ async function vMallLoad(ticket){
  }
  if(ticket!==vMallTicket||!vMallEntering)return;
  const f=document.createElement('iframe');f.title='ממלכת הקניון — תוכנית הלימודים החדשה';f.allow='fullscreen';f.src=address.href;vMallFrame=f;
- f.addEventListener('load',()=>{if(ticket===vMallTicket&&vMallFrame===f){vMallReveal(ticket);}},{once:true});
+ f.addEventListener('load',()=>{if(ticket===vMallTicket&&vMallFrame===f){vMallStatus.textContent='מכינים את הקניון…';}},{once:true});
  f.addEventListener('error',()=>vMallFailure(ticket,'הקניון לא נטען. אפשר לחזור לשדרה ולנסות שוב.'),{once:true});
  vMallHost.appendChild(f);
 }
@@ -3163,7 +3172,7 @@ function vMallEnter(){
  vMallStop();if(v832MountedId)v832Unmount(true);vMallPark();vMallEntering=true;
  const ticket=++vMallTicket;vMallStatus.textContent='נכנסים לממלכה…';vMallCross.classList.add('active');
  vMallCoverTimer=setTimeout(()=>vMallLoad(ticket),520);
- vMallTimer=setTimeout(()=>vMallFailure(ticket,'הקניון עדיין לא נטען. אפשר לחזור לשדרה ולנסות שוב.'),18000);
+ vMallTimer=setTimeout(()=>vMallFailure(ticket,'הקניון עדיין לא נטען. אפשר לחזור לשדרה ולנסות שוב.'),30000);
 }
 function vMallExit(immediate=false){
  if(!vMallActive&&!vMallEntering)return;
@@ -3180,7 +3189,13 @@ function vMallExit(immediate=false){
 }
 document.getElementById('mall-return').addEventListener('click',()=>vMallExit());
 document.getElementById('mall-cross-cancel').addEventListener('click',()=>vMallExit());
-window.addEventListener('message',e=>{if(vMallActive&&vMallFrame&&e.source===vMallFrame.contentWindow&&(e.origin===location.origin||location.protocol==='file:')&&e.data?.type==='kingdom-mall-exit')vMallExit();});
+window.addEventListener('message',e=>{
+ if(!vMallFrame||e.source!==vMallFrame.contentWindow||!(e.origin===location.origin||(location.protocol==='file:'&&e.origin==='null')))return;
+ const d=e.data;
+ if(vMallEntering&&d?.type==='curr-request'){vMallSendInit(vMallTicket);return;}
+ if(vMallEntering&&d?.type==='curr-world-ready'){vMallReveal(vMallTicket);return;}
+ if(vMallActive&&(d?.type==='curr-exit'||d?.type==='kingdom-mall-exit'))vMallExit();
+});
 
 let v87NasaPortalFX=null;
 function v87AnimateNasaPortal(t){
