@@ -3109,7 +3109,7 @@ const v86NasaSpawn={x:0,z:43,yaw:Math.PI,state:'outside'};
 const V_MALL_Z=570,V_MALL_OFFSET=190,V_MALL_HALF_WIDTH=9.7;
 function vMallX(){return royalRoadX(V_MALL_Z)+1.5*V832_LANE_WIDTH+V_MALL_OFFSET;}
 let vMallActive=false,vMallEntering=false,vMallCovered=false,vMallRide='',vMallTicket=0,vMallTimer=0,vMallCoverTimer=0,vMallAbort=null,vMallFrame=null,vMallLeaving=false;
-let vMallInitTicket=-1;
+let vMallInitRetry=0;
 const vMallLayer=document.getElementById('mall-world-layer'),vMallCross=document.getElementById('mall-crossing'),vMallStatus=document.getElementById('mall-cross-status'),vMallHost=document.getElementById('mall-frame-host');
 function vMallCrossed(previousZ,p){
  return loadersDone&&zone==='exterior'&&!seated&&!v86NasaEntering&&!v86NasaActive&&!vMallEntering&&!vMallActive&&!vMallLeaving&&!v836Boarding&&!v837Exiting&&!v855RoomSeatingLocked()&&previousZ<V_MALL_Z&&p.z>=V_MALL_Z&&Math.abs(p.x-vMallX())<=V_MALL_HALF_WIDTH;
@@ -3125,7 +3125,7 @@ function vMallPark(){
   const id=vMallRide,action=document.getElementById('action');action.textContent=V832_MOUNT_NAMES[id].split(' ')[0];action.title='עלייה לכלי התחבורה';action.classList.remove('hidden');action.onclick=()=>v832ToggleMount(id);
  }
 }
-function vMallClearTimers(){clearTimeout(vMallTimer);clearTimeout(vMallCoverTimer);vMallTimer=vMallCoverTimer=0;vMallAbort?.abort();vMallAbort=null;}
+function vMallClearTimers(){clearTimeout(vMallTimer);clearTimeout(vMallCoverTimer);clearInterval(vMallInitRetry);vMallTimer=vMallCoverTimer=vMallInitRetry=0;vMallAbort?.abort();vMallAbort=null;}
 function vMallFailure(ticket,message){
  if(ticket!==vMallTicket||!vMallEntering)return;
  vMallClearTimers();vMallTicket++;if(vMallFrame){vMallFrame.remove();vMallFrame=null;}
@@ -3134,10 +3134,10 @@ function vMallFailure(ticket,message){
 // Mall V13 waits for curr-init before it creates its scene. The iframe's
 // load event alone means the HTML has loaded, not that the world is ready.
 function vMallSendInit(ticket){
- if(ticket!==vMallTicket||!vMallEntering||!vMallFrame?.contentWindow||vMallInitTicket===ticket)return;
- vMallInitTicket=ticket;
- try{vMallFrame.contentWindow.postMessage({type:'curr-init',avatar:Number(selected)||0},location.origin==='null'?'*':location.origin);}
- catch(e){vMallInitTicket=-1;console.warn('Mall init:',e);}
+ if(ticket!==vMallTicket||!vMallEntering||!vMallFrame?.contentWindow)return;
+ const w=vMallFrame.contentWindow;
+ try{if(w.__mallReady===true){vMallReveal(ticket);return;}if(typeof w.__mallStart==='function')w.__mallStart(Number(selected)||0);}catch(e){}
+ try{w.postMessage({type:'curr-init',avatar:Number(selected)||0},location.origin==='null'?'*':location.origin);}catch(e){console.warn('Mall init:',e);}
 }
 function vMallReveal(ticket){
  if(ticket!==vMallTicket||!vMallEntering||!vMallFrame)return;
@@ -3151,7 +3151,7 @@ function vMallReveal(ticket){
 async function vMallLoad(ticket){
  if(ticket!==vMallTicket||!vMallEntering)return;
  vMallCovered=true;
- const address=new URL('./mall.html',location.href);
+ const address=new URL('./mall.html',location.href);address.searchParams.set('bridge','3');
  // A missing hosted file must not reveal a blank or 404 page. File:// is
  // deliberately left to the browser, since local HEAD requests are blocked.
  if(/^https?:$/.test(address.protocol)){
@@ -3160,9 +3160,10 @@ async function vMallLoad(ticket){
  }
  if(ticket!==vMallTicket||!vMallEntering)return;
  const f=document.createElement('iframe');f.title='ממלכת הקניון — תוכנית הלימודים החדשה';f.allow='fullscreen';f.src=address.href;vMallFrame=f;
- f.addEventListener('load',()=>{if(ticket===vMallTicket&&vMallFrame===f){vMallStatus.textContent='מכינים את הקניון…';}},{once:true});
+ f.addEventListener('load',()=>{if(ticket===vMallTicket&&vMallFrame===f){vMallStatus.textContent='מכינים את הקניון…';vMallSendInit(ticket);}},{once:true});
  f.addEventListener('error',()=>vMallFailure(ticket,'הקניון לא נטען. אפשר לחזור לשדרה ולנסות שוב.'),{once:true});
  vMallHost.appendChild(f);
+ vMallInitRetry=setInterval(()=>vMallSendInit(ticket),650);
 }
 function vMallEnter(){
  if(vMallEntering||vMallActive||vMallLeaving)return;
@@ -3194,6 +3195,7 @@ window.addEventListener('message',e=>{
  const d=e.data;
  if(vMallEntering&&d?.type==='curr-request'){vMallSendInit(vMallTicket);return;}
  if(vMallEntering&&d?.type==='curr-world-ready'){vMallReveal(vMallTicket);return;}
+ if(vMallEntering&&d?.type==='curr-world-error'){vMallFailure(vMallTicket,'טעינת הקניון נכשלה: '+String(d.message||'שגיאה לא ידועה').slice(0,180));return;}
  if(vMallActive&&(d?.type==='curr-exit'||d?.type==='kingdom-mall-exit'))vMallExit();
 });
 
