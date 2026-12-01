@@ -2903,7 +2903,7 @@ function v834ProtectAvatars(dt){
 }
 function draw(now){
  requestAnimationFrame(draw);if(!loadersDone)return;
- if(v86NasaActive){v854StatsStarted=0;if(now-syncAt>310){syncAt=now;syncSelf(true);}v86NasaSendPeers(now);return;}
+ if(v86NasaActive){last=now;v854StatsStarted=0;if(now-syncAt>310){syncAt=now;syncSelf(true);}v86NasaSendPeers(now);return;}
  if(v86NasaCovered){last=now;v854StatsStarted=0;return;}
  // V87.3: render at the display's real cadence, without the forced 20-35 FPS
  // throttle that made even capable tablets look choppy. Adaptive resolution
@@ -3155,6 +3155,7 @@ let v86NasaActive=false,v86NasaFrameLoaded=false,v86NasaFrameReady=false;
 let v86NasaEntering=false,v86NasaCovered=false,v86NasaPosition={...v86NasaSpawn},v86NasaSavedPosition=null;
 let v86NasaLoadId=0,v86NasaCoverTimer=0,v86NasaCoverFrame=0,v86NasaSlowTimer=0,v86NasaTimeout=0;
 let v86NasaReturnTimer=0,v86NasaReturnPoint=null,v86LastPeering=0,v86LastNasaStatus=0;
+let v22NasaReturnRide='';
 function v86NasaFrame(){return document.getElementById('v86-nasa-frame');}
 function v86NasaCloud(){return document.getElementById('nasa-cloud-crossing');}
 function v86NasaGroundPosition(){return v832Mounts[v832MountedId]?.group?.position||player.position;}
@@ -3207,6 +3208,12 @@ function v86NasaReveal(){
  if(!v86NasaEntering||!v86NasaCovered||!v86NasaFrameReady)return;
  if(zone!=='exterior'||v855RoomSeatingLocked()){v86NasaCancelEntry();return;}
  v86NasaClearEntryTimers();
+ // Remember the actual vehicle before dismounting; do not borrow other teammates' vehicles.
+ v22NasaReturnRide=v832MountedId||'';
+ if(!v22NasaReturnRide&&v832Choice&&v832Mounts[v832Choice]?.group&&!v832ChoiceTaken(v832Choice)){
+  const parked=v832Mounts[v832Choice].group.position;
+  if(Math.hypot(parked.x-player.position.x,parked.z-player.position.z)<12)v22NasaReturnRide=v832Choice;
+ }
  if(v832MountedId){
   const mount=v832Mounts[v832MountedId].group;
   mount.position.z=Math.min(mount.position.z,V86_NASA_FRONT_Z-7);
@@ -3273,10 +3280,24 @@ function v86NasaExit(){
  document.getElementById('v86-nasa-host-menu').hidden=true;
  document.getElementById('hud').style.visibility='';
  document.getElementById('scene').style.visibility='';
- const point=v86NasaReturnPoint||{x:v86NasaEntranceX(),z:V86_NASA_FRONT_Z-16};
- zone='exterior';player.position.set(point.x,0,point.z);
- userYaw=Math.PI;player.rotation.y=userYaw;camReady=false;movement.x=movement.z=0;
- keys.clear();v858ClearRideKeyboard();
+ // Return outside the portal, on the approach road and facing the ring.
+ const gx=v86NasaEntranceX(),rz=V86_NASA_FRONT_Z-14;
+ const point=v86NasaReturnPoint||{x:gx+4,z:rz};
+ const rx=clamp(point.x,gx,gx+7);
+ zone='exterior';player.position.set(rx,0,rz);
+ userYaw=Math.atan2(gx-rx,V86_NASA_FRONT_Z+4-rz);
+ player.rotation.y=userYaw;camHeading=userYaw;joyAnchorYaw=userYaw;keyboardAnchorYaw=userYaw;camReady=false;selfieMode=false;movement.x=movement.z=0;
+ keys.clear();v858ClearRideKeyboard();v832Joystick.forward=v832Joystick.turn=0;v834PauseAutoBoard=true;
+ const ride=v832Mounts[v22NasaReturnRide];
+ if(ride?.group&&!v832ChoiceTaken(v22NasaReturnRide)){
+  // Use the original proximity/boarding UI. Parking 3.8m away is inside its 4.9m activation radius.
+  const side=rx>gx+3?-1:1;
+  ride.group.position.set(rx+side*3.8,v832MountY(v22NasaReturnRide),rz);
+  ride.group.rotation.y=userYaw;ride.yaw=userYaw;ride.speed=0;ride.v841Steer=0;ride.v835Parked=true;ride.v835Hold=false;
+  if(v22NasaReturnRide==='bird')ride.group.userData.v843Altitude=V843_BIRD_HOVER;
+  const id=v22NasaReturnRide,action=document.getElementById('action');
+  action.textContent=V832_MOUNT_NAMES[id].split(' ')[0];action.title='עלייה לכלי התחבורה';action.classList.remove('hidden');action.onclick=()=>v832ToggleMount(id);
+ }
  window.focus();v86NasaCloud().classList.remove('active');
  syncSelf(true);
 }
@@ -3838,7 +3859,8 @@ try{const manualLite=localStorage.getItem('kingdom_v861_lite');if(manualLite==='
 let V866_STREAMLINED_SCENE,v854RenderDPR;
 function v864ApplyGraphicsProfile(){
  V866_STREAMLINED_SCENE=V861_LITE_SCENERY||V854_MOBILE_GPU&&(V854_LOW_MEMORY||Number(navigator.hardwareConcurrency||8)<=4);
- const limit=V861_LITE_SCENERY?1.15:V854_MOBILE_GPU?(V854_LOW_MEMORY?1.48:1.85):2.0;
+  // Stable drawing-buffer resolution, selected once before building the scene.
+  const limit=V854_LOW_MEMORY?.90:V861_LITE_SCENERY||V854_MOBILE_GPU?1.0:1.25;
  v854RenderDPR=Math.min(Math.max(1,Number(devicePixelRatio)||1),limit);
 }
 v864ApplyGraphicsProfile();
@@ -3846,39 +3868,21 @@ v864ApplyGraphicsProfile();
 // No changes to 3-D geometry, textures, lighting, Firebase or teaching flows.
 let v854QualityReduced=false,v854StatsStarted=0,v854Frames=0,v854MeasuredFPS=0;
 let v854LastNpc=0,v854LastFoliage=0,v854FoliageDt=0,v854LastAvatarProtect=0;
-let v873MaxDPR=v854RenderDPR,v873LowWindows=0,v873GoodWindows=0,v873LastDPRChange=0;
-const V873_PERFORMANCE_WINDOW_MS=6000;
-function v854MonitorPerformance(now){
- if(!renderer||document.hidden||v86NasaActive||v86NasaCovered)return;
- if(!v854StatsStarted||now-v854StatsStarted>18000){
-  // Ignore any long pause or a fresh load; don't mistake it for slow graphics.
+ let v873MaxDPR=v854RenderDPR;
+ // Monitor FPS for diagnostics and existing update cadence only. Never resize
+ // the WebGL drawing buffer after a frame has been presented.
+ const V873_PERFORMANCE_WINDOW_MS=2000;
+ function v854MonitorPerformance(now){
+  if(!renderer||document.hidden||v86NasaActive||v86NasaCovered)return;
+  if(!v854StatsStarted||now-v854StatsStarted>10000){
+   v854StatsStarted=now;v854Frames=0;return;
+  }
+  v854Frames++;
+  const elapsed=now-v854StatsStarted;
+  if(elapsed<V873_PERFORMANCE_WINDOW_MS)return;
+  v854MeasuredFPS=Math.round(v854Frames*1000/elapsed);
   v854StatsStarted=now;v854Frames=0;
-  if(!v854MeasuredFPS)v873MaxDPR=v854RenderDPR;
-  return;
  }
- v854Frames++;
- const elapsed=now-v854StatsStarted;
- if(elapsed<V873_PERFORMANCE_WINDOW_MS)return;
- v854MeasuredFPS=Math.round(v854Frames*1000/elapsed);
- v854StatsStarted=now;v854Frames=0;
- // Quality is preserved whenever the GPU keeps up. Smoothness is favoured
- // only after sustained trouble; adapt gradually to avoid visual popping.
- v873LowWindows=v854MeasuredFPS<32?v873LowWindows+1:0;
- v873GoodWindows=v854MeasuredFPS>=53?v873GoodWindows+1:0;
- if(now-v873LastDPRChange<8500)return;
- const floor=Math.min(v873MaxDPR,V854_MOBILE_GPU?1.0:0.95);
- if((v873LowWindows>=2||v854MeasuredFPS<20)&&v854RenderDPR>floor+.015){
-  v854RenderDPR=Math.max(floor,Math.round((v854RenderDPR-.12)*100)/100);
-  v854QualityReduced=true;
-  renderer.setPixelRatio(v854RenderDPR);
-  v873LastDPRChange=now;v873LowWindows=0;v873GoodWindows=0;
-  console.info('Royal adaptive render resolution',v854RenderDPR,v854MeasuredFPS);
- }else if(v873GoodWindows>=3&&v854RenderDPR<v873MaxDPR-.015){
-  v854RenderDPR=Math.min(v873MaxDPR,Math.round((v854RenderDPR+.06)*100)/100);
-  renderer.setPixelRatio(v854RenderDPR);
-  v873LastDPRChange=now;v873GoodWindows=0;
- }
-}
 function createCinemaRenderer(){
  try{
   return new THREE.WebGLRenderer({
@@ -3896,7 +3900,7 @@ function createCinemaRenderer(){
  }
 }
 async function buildScene(){setProgress(8,'מכינים תאורה, גנים, שמיים ודמויות...');scene=new THREE.Scene();scene.background=new THREE.Color(0x8e94c1);camera=new THREE.PerspectiveCamera(64,innerWidth/innerHeight,.24,3800);
- renderer=createCinemaRenderer();renderer.setPixelRatio(v854RenderDPR);renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.38;renderer.shadowMap.enabled=!V866_STREAMLINED_SCENE&&innerWidth>900&&(!V854_MOBILE_GPU||!V854_LOW_MEMORY);renderer.shadowMap.type=THREE.PCFSoftShadowMap;$('#scene').append(renderer.domElement);
+ renderer=createCinemaRenderer();v873MaxDPR=v854RenderDPR;renderer.setPixelRatio(v854RenderDPR);renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.38;renderer.shadowMap.enabled=!V866_STREAMLINED_SCENE&&innerWidth>900&&(!V854_MOBILE_GPU||!V854_LOW_MEMORY);renderer.shadowMap.type=THREE.PCFSoftShadowMap;$('#scene').append(renderer.domElement);
  renderer.domElement.addEventListener('webglcontextlost',()=>{console.warn('Royal kingdom: graphics context lost');note('הטאבלט מאתחל את הגרפיקה. מומלץ לסגור אפליקציות אחרות.');});
  renderer.domElement.addEventListener('webglcontextrestored',()=>{console.info('Royal kingdom: graphics restored');});
  if(!V866_STREAMLINED_SCENE)try{const pmrem=new THREE.PMREMGenerator(renderer);const env=pmrem.fromScene(new RoomEnvironment(renderer),.05);scene.environment=env.texture;pmrem.dispose()}catch(e){console.warn('No reflection probes',e)}
@@ -4032,8 +4036,13 @@ function initInput(){
   const height=Math.max(1,Math.round(window.innerHeight));
   const stage=document.getElementById('scene');
   if(stage){stage.style.width=width+'px';stage.style.height=height+'px';}
-  camera.aspect=width/height;camera.updateProjectionMatrix();
+   // setSize clears the drawing buffer even when the dimensions are unchanged.
+   // Only reallocate on a real viewport size change.
+   const current=renderer.getSize(new THREE.Vector2());
+   if(current.x===width&&current.y===height)return;
+   camera.aspect=width/height;camera.updateProjectionMatrix();
   renderer.setSize(width,height,false);
+   if(loadersDone&&!document.hidden&&!v86NasaActive&&!v86NasaCovered)renderer.render(scene,camera);
  }
  function v862ScheduleViewportFit(){
   clearTimeout(v854ResizeTimer);
