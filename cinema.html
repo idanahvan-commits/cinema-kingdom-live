@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="he" dir="rtl"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
+<meta charset="utf-8"><base href="https://idanahvan-commits.github.io/cinema-kingdom-live/"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#211333"><meta name="description" content="ממלכת התבונה - מפגש תלת ממדי משותף בממלכה קסומה">
 <title>ממלכת הקולנוע — V87.3.1</title>
 <style>
@@ -2464,6 +2464,7 @@ function updateMovement(dt){
  const bounds=zone==='exterior'?{x:1400,z0:-2.5,z1:2140}:zone==='lobby'?{x:16,z0:PORTAL_Z-2,z1:7.5}:{x:35,z0:THEATER_OFFSET-29,z1:THEATER_OFFSET+27};
  const moved=moveWithCollision(nextX-player.position.x,nextZ-player.position.z,bounds);
  if(v86NasaCrossedGate(previousZ,player.position)){v86NasaEnter();return;}
+ if(exileCrossed(previousZ,player.position)){exileEnter();return;}
  if(vMallCrossed(previousZ,player.position)){vMallEnter();return;}
  if(maybeReturnToSeat(direction)){action.classList.add('hidden');return;}
  // Side walls of the entrance: the only continuous route into the cinema is through the open center.
@@ -2487,7 +2488,7 @@ function updateMovement(dt){
     action.title=V832_MOUNT_NAMES[nearMount];
     action.classList.remove('hidden');action.onclick=()=>v832ToggleMount(nearMount);
   }
-  if(!nearMount&&Math.hypot(player.position.x-DONUT_POS.x,player.position.z-DONUT_POS.z)<7.6){action.textContent='🍩';action.title='סופגנייה';action.classList.remove('hidden');action.onclick=eatDoughnut;}
+  if(!nearMount&&action.classList.contains('hidden')&&Math.hypot(player.position.x-DONUT_POS.x,player.position.z-DONUT_POS.z)<7.6){action.textContent='🍩';action.title='סופגנייה';action.classList.remove('hidden');action.onclick=eatDoughnut;}
   // V66: the cinema entrance is always a proximity-operated, walk-through door.
  }else if(zone==='lobby'){
   // Doorways work both ways: walk towards the outside along the entrance carpet.
@@ -2923,6 +2924,7 @@ function v834ProtectAvatars(dt){
 function draw(now){
  requestAnimationFrame(draw);if(!loadersDone)return;
  if(v86NasaActive){last=now;v854StatsStarted=0;if(now-syncAt>310){syncAt=now;syncSelf(true);}v86NasaSendPeers(now);return;}
+ if(exileOpen){last=now;v854StatsStarted=0;return;}
  if(v86NasaCovered||vMallCovered){last=now;v854StatsStarted=0;return;}
  if(vMallActive){last=now;v854StatsStarted=0;if(now-syncAt>550){syncAt=now;syncSelf();}return;}
  // V87.3: render at the display's real cadence, without the forced 20-35 FPS
@@ -3106,6 +3108,58 @@ function v86NasaEntranceX(){return royalRoadX(V86_NASA_FRONT_Z)+1.5*V832_LANE_WI
 const v86NasaSpawn={x:0,z:43,yaw:Math.PI,state:'outside'};
 // Stable extension: the mall sits on the visual LEFT of the avenue. Only static
 // geometry; the destination iframe is constructed on demand and removed on exit.
+
+// Exile entrance: ancient stone lift, matching the lower world's geometry.
+let exileOpen=false,exileFrame=null,exileLayer=null,exilePlatform=null;
+const EX_Z=805, EX_SCALE=2;
+function exileX(){return royalRoadX(EX_Z)+1.5*V832_LANE_WIDTH-110;}
+function exileOnLift(p){return Math.hypot(p.x-exileX(),p.z-EX_Z)<1.65*EX_SCALE;}
+function exileBuild(track){
+ const g=new THREE.Group();g.name='EXILE_DESERT';track.add(g);
+ const mat=(color,metalness=0,emissive=0)=>new THREE.MeshStandardMaterial({color,metalness,roughness:.83,emissive,emissiveIntensity:.6});
+ const sand=mat(0xa58b64),stone=mat(0x49535a),dark=mat(0x202a33),edge=mat(0x414a50),bronze=mat(0x927044,.45),gold=mat(0xc6a16a,.4),pale=mat(0xc9bc98,.25),steel=mat(0x4a616e,.45);
+ const x=exileX();
+ const path=new THREE.CatmullRomCurve3([new THREE.Vector3(royalRoadX(665)+1.5*V832_LANE_WIDTH-12,0,665),new THREE.Vector3(royalRoadX(710)-30,0,710),new THREE.Vector3(x+18,0,770),new THREE.Vector3(x,0,EX_Z)]);
+ const verts=[],idx=[];for(let i=0;i<=64;i++){const p=path.getPoint(i/64),t=path.getTangent(i/64);for(const k of [-1,1])verts.push(p.x+k*8*t.z,.24,p.z-k*8*t.x);if(i<64){const a=i*2;idx.push(a,a+2,a+1,a+1,a+2,a+3);}}
+ const geom=new THREE.BufferGeometry();geom.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geom.setIndex(idx);geom.computeVertexNormals();g.add(new THREE.Mesh(geom,sand));
+ function put(parent,geometry,m,x,y,z){const o=new THREE.Mesh(geometry,m);o.position.set(x,y,z);parent.add(o);return o;}
+ const box=(p,x,y,z,w,h,d,m)=>put(p,new THREE.BoxGeometry(w,h,d),m,x,y,z);
+ const cyl=(p,x,y,z,rt,rb,h,m,n=48)=>put(p,new THREE.CylinderGeometry(rt,rb,h,n),m,x,y,z);
+ const ring=(p,x,y,z,r,t,m)=>{const o=put(p,new THREE.TorusGeometry(r,t/2,8,64),m,x,y,z);o.rotation.x=Math.PI/2;return o;};
+ box(g,x,-.12,EX_Z,65,.28,64,sand);
+ for(let j=0;j<32;j++){const a=j*2.399,r=11+(j%8)*2.6;const rock=put(g,new THREE.DodecahedronGeometry(.6+(j%5)*.57),j%3?stone:sand,x+Math.cos(a)*r,.4,EX_Z+Math.sin(a)*r);rock.scale.set(1.5,.65,1);rock.rotation.y=a;}
+ const dock=new THREE.Group();dock.position.set(x,-.63,EX_Z);dock.scale.setScalar(EX_SCALE);dock.rotation.y=-Math.PI/2;g.add(dock);
+ cyl(dock,0,-.48,0,2.72,3.38,.96,dark,8);cyl(dock,0,.11,0,3.38,3.12,.22,dark,8);cyl(dock,0,.25,0,3.07,3.07,.13,bronze,8);ring(dock,0,.33,0,3,.13,pale);ring(dock,0,.34,0,3.22,.07,gold);
+ for(let i=0;i<8;i++){let a=i*Math.PI/4+Math.PI/8;box(dock,3.14*Math.cos(a),.35,3.14*Math.sin(a),.38,.12,.38,edge).rotation.y=-a;}
+ for(const z of [-2.95,2.95]){cyl(dock,.85,.29,z,.55,.48,.45,dark,8);cyl(dock,.85,1.27,z,.33,.43,1.65,stone,8);cyl(dock,.85,2.16,z,.46,.38,.23,bronze,8);box(dock,.85,1.23,z,.16,.94,.15,gold);const o=put(dock,new THREE.SphereGeometry(.19,12,8),steel,.85,2.49,z);o.scale.y=1.7;}
+ for(const z of [-2.6,2.6]){box(dock,1.65,1.65,z,.30,2.62,.31,stone);box(dock,1.47,1.69,z,.06,2.32,.12,pale);cyl(dock,1.65,3.01,z,.30,.41,.26,bronze,8);}
+ const wall=new THREE.Group();wall.position.x=3;dock.add(wall);box(wall,.38,2.78,0,.85,5.55,6.2,dark);box(wall,-.04,2.78,0,.22,5.13,5.75,steel);box(wall,-.19,2.78,0,.16,4.82,4.30,dark);
+ for(const z of [-2.76,2.76]){box(wall,-.20,2.78,z,.65,5.5,.48,steel);box(wall,-.57,2.78,z,.12,5.1,.12,bronze);}
+ for(const y of [.2,5.36])box(wall,-.19,y,0,.72,.30,6.23,steel);
+ for(let j=0;j<3;j++){const y=4.45-j*1.38;box(wall,-.39,y,0,.42,1.04,3.75,bronze);box(wall,-.64,y,0,.12,.86,3.46,dark);box(wall,-.73,y,0,.10,.67,3.18,steel);}
+ const p=new THREE.Group();dock.add(p);exilePlatform=p;
+ cyl(p,0,.27,0,2.79,2.94,.36,dark);cyl(p,0,.49,0,2.91,2.91,.12,edge);ring(p,0,.565,0,2.80,.15,gold);ring(p,0,.57,0,2.48,.045,pale);ring(p,0,.575,0,1.12,.07,bronze);
+ for(let i=0;i<8;i++){const a=i*Math.PI/4;ring(p,2.13*Math.cos(a),.58,2.13*Math.sin(a),.26,.06,pale);box(p,1.52*Math.cos(a),.582,1.52*Math.sin(a),.45,.025,.075,gold).rotation.y=-a;}
+ for(const z of [-.65,0,.65])for(const side of [-1,1]){const o=box(p,side*.275,.589,z,.73,.035,.10,pale);o.rotation.y=side*.69;}
+}
+function exileCrossed(prev,p){return loadersDone&&zone==='exterior'&&!seated&&!v832MountedId&&!exileOpen&&!vMallEntering&&!vMallActive&&!v86NasaEntering&&!v86NasaActive&&!v855RoomSeatingLocked()&&exileOnLift(p);}
+function exileEnter(){
+ if(exileOpen)return;exileOpen=true;vMallStop();
+ const x=exileX(),z=EX_Z;player.position.set(x,.50,z);syncSelf(true);
+ const l=document.createElement('div');exileLayer=l;l.style.cssText='position:fixed;inset:0;background:#05070c;z-index:1000;opacity:0;pointer-events:none';document.body.append(l);
+ const f=document.createElement('iframe');exileFrame=f;f.title='Exile';f.allow='fullscreen';f.style.cssText='width:100%;height:100%;border:0;display:block;visibility:hidden';
+ const originalCam=camera.position.clone(),start=performance.now();
+ function descend(now){if(!exileOpen)return;const t=(now-start)/1000,shake=t<.8?Math.sin(t*73)*.12*(1-t/.8):0,q=Math.max(0,Math.min(1,(t-.8)/1.8)),drop=9*q*q;
+ if(exilePlatform){exilePlatform.position.y=-drop/EX_SCALE;exilePlatform.position.x=shake/EX_SCALE;}
+ player.position.set(x+shake,.50-drop,z);camera.position.copy(originalCam);camera.position.x+=shake;camera.position.y-=drop*.45;renderer.render(scene,camera);l.style.opacity=String(Math.max(0,Math.min(1,(q-.2)/.65)));
+ if(t<2.65){requestAnimationFrame(descend);return;}
+ l.style.opacity='1';l.style.pointerEvents='auto';l.append(f);f.onload=()=>{if(exileOpen&&exileFrame===f){f.style.visibility='visible';f.focus();}};f.src=new URL('exile.html',document.URL).href;
+ const back=document.createElement('button');back.textContent='↩';back.title='חזרה לקולנוע';back.setAttribute('aria-label','חזרה לקולנוע');back.style.cssText='position:absolute;left:12px;bottom:12px;background:#251d17;color:#fff0cf;padding:8px 13px;border:1px solid #bfa16e;border-radius:50%;z-index:4';back.onclick=exileExit;l.append(back);
+ }requestAnimationFrame(descend);
+}
+function exileExit(){if(!exileOpen)return;exileLayer?.remove();exileFrame=null;exileLayer=null;exileOpen=false;if(exilePlatform)exilePlatform.position.set(0,0,0);player.position.set(exileX(),0,EX_Z-11);vMallStop();camReady=false;window.focus();syncSelf(true);}
+window.addEventListener('message',ev=>{if(exileOpen&&ev.source===exileFrame?.contentWindow&&ev.data?.type==='exile-complete')exileExit();});
+
 const V_MALL_Z=570,V_MALL_OFFSET=190,V_MALL_HALF_WIDTH=9.7;
 function vMallX(){return royalRoadX(V_MALL_Z)+1.5*V832_LANE_WIDTH+V_MALL_OFFSET;}
 let vMallActive=false,vMallEntering=false,vMallCovered=false,vMallRide='',vMallTicket=0,vMallTimer=0,vMallCoverTimer=0,vMallAbort=null,vMallFrame=null,vMallLeaving=false;
@@ -3686,6 +3740,7 @@ function royalRoadGround(){
   return {type:'mall',branch:'left',gate:[gx,0,gz],from:curve.getPoint(0).toArray(),to:curve.getPoint(1).toArray(),width:w};
  }
  const mallBranch=vMallBuildBranch();
+ exileBuild(track);
 
  // Real signposts belong beside the fork, clear of the driveable lanes.
  const forkDirection=v838CreateDirectionSign(['ממלכות עתידיות','←        →'],{x:junctionX+33,z:junctionZ-125,rotY:-.09,width:18,height:4.2,poleHeight:6.5});
