@@ -3140,7 +3140,7 @@ function exileBuild(track){
  const p=new THREE.Group();dock.add(p);exilePlatform=p;
  cyl(p,0,.27,0,2.79,2.94,.36,dark);cyl(p,0,.49,0,2.91,2.91,.12,edge);ring(p,0,.565,0,2.80,.15,gold);ring(p,0,.57,0,2.48,.045,pale);ring(p,0,.575,0,1.12,.07,bronze);
  for(let i=0;i<8;i++){const a=i*Math.PI/4;ring(p,2.13*Math.cos(a),.58,2.13*Math.sin(a),.26,.06,pale);box(p,1.52*Math.cos(a),.582,1.52*Math.sin(a),.45,.025,.075,gold).rotation.y=-a;}
- for(const z of [-.65,0,.65])for(const side of [-1,1]){const o=box(p,side*.275,.589,z,.73,.035,.10,pale);o.rotation.y=side*.69;}
+ for(const z of [-.65,0,.65])for(const side of [-1,1]){const o=box(p,side*.275,.589,z,.73,.035,.10,pale);o.rotation.y=-side*.69;}
 }
 function exileCrossed(prev,p){return loadersDone&&zone==='exterior'&&!seated&&!v832MountedId&&!exileOpen&&!vMallEntering&&!vMallActive&&!v86NasaEntering&&!v86NasaActive&&!v855RoomSeatingLocked()&&exileOnLift(p);}
 function exileEnter(){
