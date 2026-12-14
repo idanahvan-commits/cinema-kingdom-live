@@ -3154,10 +3154,25 @@ function exileEnter(){
  player.position.set(x+shake,.50-drop,z);camera.position.copy(originalCam);camera.position.x+=shake;camera.position.y-=drop*.45;renderer.render(scene,camera);l.style.opacity=String(Math.max(0,Math.min(1,(q-.2)/.65)));
  if(t<2.65){requestAnimationFrame(descend);return;}
  l.style.opacity='1';l.style.pointerEvents='auto';l.append(f);f.onload=()=>{if(exileOpen&&exileFrame===f){f.style.visibility='visible';f.focus();}};f.src=new URL('exile.html',document.URL).href;
- const back=document.createElement('button');back.textContent='↩';back.title='חזרה לקולנוע';back.setAttribute('aria-label','חזרה לקולנוע');back.style.cssText='position:absolute;left:12px;bottom:12px;background:#251d17;color:#fff0cf;padding:8px 13px;border:1px solid #bfa16e;border-radius:50%;z-index:4';back.onclick=exileExit;l.append(back);
+ if(isHost&&!retiredHost){
+ const rescue=document.createElement('details');rescue.style.cssText='position:absolute;left:12px;bottom:12px;z-index:4;color:#f5dfb6;background:#251d17dd;border:1px solid #bfa16e;border-radius:9px;padding:8px;font:14px Arial';
+ const menu=document.createElement('summary');menu.textContent='כלי מנחה';rescue.append(menu);
+ const back=document.createElement('button');back.textContent='חילוץ לקולנוע';back.style.cssText='display:block;margin-top:8px;padding:8px;color:#fff0cf;background:#473627;border:1px solid #bfa16e;border-radius:6px';back.onclick=()=>{if(isHost&&!retiredHost&&confirm('לחלץ ולסיים את המשימה ללא פתרון?'))exileExit();};rescue.append(back);l.append(rescue);}
  }requestAnimationFrame(descend);
 }
-function exileExit(){if(!exileOpen)return;exileLayer?.remove();exileFrame=null;exileLayer=null;exileOpen=false;if(exilePlatform)exilePlatform.position.set(0,0,0);player.position.set(exileX(),0,EX_Z-11);vMallStop();camReady=false;window.focus();syncSelf(true);}
+let exileReturning=false;
+function exileExit(){if(!exileOpen||exileReturning)return;exileReturning=true;
+ const l=exileLayer,x=exileX(),z=EX_Z,originalCam=camera.position.clone();
+ l.style.transition='opacity .45s';l.style.background='#05070c';if(exileFrame)exileFrame.style.visibility='hidden';
+ const start=performance.now();
+ function ascend(now){const t=(now-start)/1000,q=Math.min(1,t/3.2),rise=q*q*(3-2*q),drop=9*(1-rise);
+ if(exilePlatform)exilePlatform.position.set(0,-drop/EX_SCALE,0);
+ player.position.set(x,.50-drop,z);camera.position.copy(originalCam);camera.position.y+=4.05-drop*.45;renderer.render(scene,camera);
+ l.style.transition='none';l.style.opacity=String(Math.max(0,1-q*1.55));
+ if(q<1){requestAnimationFrame(ascend);return;}
+ l.remove();exileFrame=null;exileLayer=null;exileOpen=false;exileReturning=false;if(exilePlatform)exilePlatform.position.set(0,0,0);player.position.set(x,0,z-11);vMallStop();camReady=false;window.focus();syncSelf(true);
+ }requestAnimationFrame(ascend);
+}
 window.addEventListener('message',ev=>{if(exileOpen&&ev.source===exileFrame?.contentWindow&&ev.data?.type==='exile-complete')exileExit();});
 
 const V_MALL_Z=570,V_MALL_OFFSET=190,V_MALL_HALF_WIDTH=9.7;
