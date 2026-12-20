@@ -812,8 +812,11 @@ v1042Restart.addEventListener('click',()=>{
 });
 const touchDevice=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||
  (navigator.maxTouchPoints>1&&(matchMedia('(pointer: coarse)').matches||/Mac/i.test(navigator.platform)));
-const qualityKey='nasa_v104_quality';
-let liteMode=touchDevice;
+const nasaPerfClassroom=true;
+const nasaPerfBalanced=false;
+const qualityKey='nasa_v22_hd_quality';
+// Full original lighting, crowd, geometry and pixel budget by default.
+let liteMode=false;
 try{
  const saved=localStorage.getItem(qualityKey);
  if(saved==='lite'||saved==='full')liteMode=saved==='lite';
@@ -836,9 +839,14 @@ sun.shadow.mapSize.set(2048,2048);
 sun.shadow.camera.left=-95;sun.shadow.camera.right=95;
 sun.shadow.camera.top=95;sun.shadow.camera.bottom=-95;sun.shadow.bias=-0.00035;sun.shadow.normalBias=0.025;scene.add(sun);
 const mat=(c,metal=0,rough=.6)=>new THREE.MeshStandardMaterial({color:c,metalness:metal,roughness:rough});const steel=mat(0x667d92,.65,.36),dark=mat(0x182c42,.65,.4),white=mat(0xdce9f0,.45,.34),gold=mat(0xd9b76d,.65,.28),glass=new THREE.MeshPhysicalMaterial({color:0x7fc5ed,metalness:.15,roughness:.08,transparent:true,opacity:.52,side:THREE.DoubleSide});const glow=new THREE.MeshBasicMaterial({color:0x8fe7ff});const group=(parent,x=0,y=0,z=0)=>{let o=new THREE.Group();o.position.set(x,y,z);parent.add(o);return o};function box(p,x,y,z,w,h,d,m){let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;p.add(o);return o}function cyl(p,x,y,z,rt,rb,h,m,n=24){let o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,n),m);o.position.set(x,y,z);o.castShadow=true;p.add(o);return o}function sphere(p,x,y,z,r,m){let o=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),m);o.position.set(x,y,z);o.castShadow=true;p.add(o);return o}function textSprite(t,size=2,color='#f4f4fa'){let c=document.createElement('canvas');c.width=1024;c.height=200;let ctx=c.getContext('2d');ctx.clearRect(0,0,1024,200);ctx.font="800 105px 'Heebo','Noto Sans Hebrew',Arial,sans-serif";ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,512,104);let tex=new THREE.CanvasTexture(c);let o=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));o.scale.set(size*5,size,1);return o}
+// NASA Performance Lab V1: collect only explicitly static scenery, never task meshes.
+const nasaPerfStaticSets=[];
+function nasaPerfCapture(parent,from=0){if(nasaPerfClassroom)nasaPerfStaticSets.push([parent,parent.children.slice(from)]);}
+let nasaPerfSceneStart=scene.children.length;
 const floor=box(scene,0,-.32,0,350,.5,350,mat(0x576c6e));const road=box(scene,0,-.04,35,13,.06,125,mat(0x303c48));for(let z=-22;z<85;z+=10)box(scene,0,.02,z,.17,.025,4,mat(0xf0e7bd));
+nasaPerfCapture(scene,nasaPerfSceneStart);
 // Hangar: large walk-in open-sided volume with sliding entrance doors.
-const hangar=group(scene,0,0,-30),W=78,H=32,D=95;box(hangar,0,-.1,0,W,.4,D,mat(0x596a72));box(hangar,-W/2,15,0,1.4,30,D,steel);box(hangar,W/2,15,0,1.4,30,D,steel);box(hangar,0,31,0,W,2,D,steel);box(hangar,0,16,-D/2, W,32,1.5,dark);for(let z=-42;z<=43;z+=13){for(let x of [-37,37])box(hangar,x,15,z,1.5,30,1.5,mat(0x9cabb7,.7));box(hangar,0,29,z,74,1,1,mat(0x839bad,.7));for(let x of [-24,0,24]){let light=box(hangar,x,28.7,z,12,.12,1,glow);light.material=glow}}for(let x=-30;x<=30;x+=15){box(hangar,x,0,0,.15,.06,85,mat(0xedd78a))}const doorL=box(hangar,-19,14,47,38,28,1,steel),doorR=box(hangar,19,14,47,38,28,1,steel);for(let d of [doorL,doorR]){for(let y=3;y<27;y+=3.5)box(d,0,y-14,.55,37,.10,.13,concretePlaceholder());for(let x=-16;x<=16;x+=5)box(d,x,0,.57,.15,27,.12,gold);}
+const hangar=group(scene,0,0,-30),W=78,H=32,D=95;box(hangar,0,-.1,0,W,.4,D,mat(0x596a72));box(hangar,-W/2,15,0,1.4,30,D,steel);box(hangar,W/2,15,0,1.4,30,D,steel);box(hangar,0,31,0,W,2,D,steel);box(hangar,0,16,-D/2, W,32,1.5,dark);for(let z=-42;z<=43;z+=13){for(let x of [-37,37])box(hangar,x,15,z,1.5,30,1.5,mat(0x9cabb7,.7));box(hangar,0,29,z,74,1,1,mat(0x839bad,.7));for(let x of [-24,0,24]){let light=box(hangar,x,28.7,z,12,.12,1,glow);light.material=glow}}for(let x=-30;x<=30;x+=15){box(hangar,x,0,0,.15,.06,85,mat(0xedd78a))}nasaPerfCapture(hangar);const doorL=box(hangar,-19,14,47,38,28,1,steel),doorR=box(hangar,19,14,47,38,28,1,steel);for(let d of [doorL,doorR]){for(let y=3;y<27;y+=3.5)box(d,0,y-14,.55,37,.10,.13,concretePlaceholder());for(let x=-16;x<=16;x+=5)box(d,x,0,.57,.15,27,.12,gold);}
 function concretePlaceholder(){return mat(0x344e68,.65,.35)}const sign=textSprite('NASA  •  SPACECRAFT ASSEMBLY',3.5);sign.position.set(0,30,49);hangar.add(sign);// Signage is physically mounted on the moving door leaves.
 for(const [d,side] of [[doorL,-1],[doorR,1]]){
   const badge=group(d,0,0,.85);
@@ -876,6 +884,7 @@ const concrete=mat(0x8796a2,.08,.84),navy=mat(0x142d49,.48,.35),orange=mat(0xffa
 const led=(c)=>new THREE.MeshBasicMaterial({color:c});
 function label(parent,t,x,y,z,w=5,color='#ffffff'){const sp=textSprite(t,w/5,color);sp.position.set(x,y,z);parent.add(sp);return sp}
 // Broad NASA arrival plaza, landscaping and clearly marked pedestrian route.
+nasaPerfSceneStart=scene.children.length;
 box(scene,0,.025,68,28,.1,29,concrete);
 for(let i=0;i<12;i++){
   const z=38+i*5;
@@ -891,6 +900,7 @@ for(let i=0;i<8;i++){
     cyl(scene,x,5.2,z,.72,.72,.17,navy,20);
   }
 }
+nasaPerfCapture(scene,nasaPerfSceneStart);
 // Hangar façade: giant NASA emblem, twin glazed control towers, safety markings.
 const facade=group(hangar);
 for(let side of [-1,1]){
@@ -906,6 +916,7 @@ for(let side of [-1,1]){
     box(facade,x,1.2,48.7,1.1,1.5,.2,k%2?orange:dark);
   }
 }
+nasaPerfCapture(facade);
 // NASA roundel on the front, with its unmistakable red orbital swoosh.
 const logo=group(hangar,0,35,49.3);
 const disc=new THREE.Mesh(new THREE.CircleGeometry(5.3,64),new THREE.MeshBasicMaterial({color:0x0755a8,side:THREE.DoubleSide}));logo.add(disc);
@@ -921,6 +932,8 @@ for(let i=0;i<22;i++){
 }
 label(hangar,'SPACE FLIGHT CENTER',0,28.1,49.2,15,'#d9f4ff');
 label(hangar,'HANGAR 01  •  EXPLORER PROGRAM',0,25.8,49.2,13,'#ffe3a0');
+nasaPerfCapture(logo);
+const nasaPerfCladdingStart=hangar.children.length;
 // Ribbed cladding and long translucent roof panels.
 for(let z=-45;z<=45;z+=3.5){
  for(let side of [-1,1]){
@@ -971,6 +984,7 @@ for(let side of [-1,1])for(let i=0;i<2;i++){
   box(hangar,x+j*2.8,1.58,z+2.5,.5,.14,.5,strip);
  }
 }
+nasaPerfCapture(hangar,nasaPerfCladdingStart);
 const serviceVehicles=[];
 for(let side of [-1,1]){
  const x=side*24,z=62;
@@ -995,6 +1009,7 @@ box(control,0,27,0,21,2,18,concrete);
 cyl(control,0,32,0,.18,.3,9,steel);
 sphere(control,0,36.7,0,.6,led(0xff6a55));
 label(control,'MISSION CONTROL',0,25.4,9.2,8,'#ffffff');
+nasaPerfCapture(control);
 // Rocket service gantry with a visible elevator shaft and catwalks.
 const gantry=group(hangar,11,0,-10);
 for(let x of [-4.6,4.6])for(let z of [-4.6,4.6])box(gantry,x,12,z,.65,24,.65,orange);
@@ -1007,6 +1022,7 @@ for(let h=3;h<=21;h+=3){
  const b=box(gantry,4.8,h,0,.18,4.2,.18,steel);b.rotation.z=.22;
 }
 box(gantry,0,24.2,0,11,.6,11,orange);
+nasaPerfCapture(gantry);nasaPerfCapture(launchPad);
 // Vehicle surface: extra tank seams, heat shielding, navigation lights, access markings.
 for(let h=3;h<=14;h+=2.2){
  const ring=new THREE.Mesh(new THREE.TorusGeometry(5.04,.075,8,60),gold);
@@ -1034,6 +1050,7 @@ for(const obj of hangar.children){if(obj.isMesh && obj.geometry?.type==='BoxGeom
 for(let side of [-1,1])box(hangar,side*27,31,0,24,2,95,steel);
 for(let z of [-1,1])box(hangar,0,31,z*32,30,2,31,steel);
 roofOpening.visible=false;
+// Roof panels below are animated; do not batch them.
 const roofL=box(hangar,-7.6,31,0,15.2,1.6,33,navy),roofR=box(hangar,7.6,31,0,15.2,1.6,33,navy);
 for(let x of [-10,-5,0,5,10]){let bar=box(hangar,x,32,0,.25,.15,32,strip);bar.userData.roofRail=true;}
 // Exterior flight ramp: remain attached to the building during launch, never to the rocket.
@@ -5193,10 +5210,13 @@ function resetQualitySample(){
 }
 function fitNasaRenderer(){
  const taskView=benchActive||Boolean(window.__NASA_S4_TASK_VIEW);
- const scale=taskView?Math.max(.77,qualityScale):qualityScale;
- const maxPixels=liteMode?(taskView?1250000:950000)*scale:(window.__NASA_S4_TASK_VIEW?3900000:2600000);
- const pixelRatio=Math.min(devicePixelRatio||1,liteMode?(taskView?1.35:1.15):2.65,
+ const scale=taskView?Math.max(nasaPerfClassroom?.86:.77,qualityScale):qualityScale;
+ const maxPixels=nasaPerfClassroom&&liteMode?(taskView?1550000:900000)*scale:liteMode?(taskView?1250000:950000)*scale:(window.__NASA_S4_TASK_VIEW?3900000:2600000);
+ const originalRatio=Math.min(devicePixelRatio||1,liteMode?(taskView?1.35:1.15):2.65,
   Math.sqrt(maxPixels/Math.max(1,innerWidth*innerHeight)));
+ // Sharp mode matches the original render budget; optional balanced mode is 90% linearly, not 66%.
+ // Keep all station screens at original full sharpness when not using the manual emergency mode.
+ const pixelRatio=!liteMode&&nasaPerfBalanced&&!taskView?originalRatio*.90:originalRatio;
  if(Math.abs(renderer.getPixelRatio()-pixelRatio)>.005)renderer.setPixelRatio(pixelRatio);
  if(qualityBench!==taskView){
   qualityBench=taskView;qualityButton.classList.toggle('at-workbench',taskView);resetQualitySample();
@@ -5226,18 +5246,18 @@ function applyNasaQuality(){
 }
 function renderNasa(now){
  if(qualityBench!==(benchActive||Boolean(window.__NASA_S4_TASK_VIEW)))fitNasaRenderer();
- renderer.render(scene,camera);
+ nasaV2RenderScene();
  if(!qualitySampleStart){qualitySampleStart=now;qualityFrames=0;return;}
  qualityFrames++;
- if(now-qualitySampleStart<6000)return;
+ if(now-qualitySampleStart<(nasaPerfClassroom?3000:6000))return;
  qualityFPS=Math.round(qualityFrames*1000/(now-qualitySampleStart));
  // V104.1: adapt on weak HP Windows computers as well as phones.
  // Reduce only render-pixel work, not models, station logic or animations.
- v1041LowWindows=qualityFPS<30?v1041LowWindows+1:0;
+ v1041LowWindows=qualityFPS<(nasaPerfClassroom?42:30)?v1041LowWindows+1:0;
  v1041FastWindows=qualityFPS>=54?v1041FastWindows+1:0;
- const qualityFloor=benchActive?(liteMode?.73:.80):(liteMode?.60:.63);
- if(now-v1041LastChange>8500){
-  if((v1041LowWindows>=2||qualityFPS<19)&&qualityScale>qualityFloor+.015){
+ const qualityFloor=nasaPerfClassroom?((benchActive||window.__NASA_S4_TASK_VIEW)?.86:.58):benchActive?(liteMode?.73:.80):(liteMode?.60:.63);
+ if(now-v1041LastChange>(nasaPerfClassroom?3500:8500)&&(!nasaPerfClassroom||liteMode)){
+  if((v1041LowWindows>=2||qualityFPS<(nasaPerfClassroom?25:19))&&qualityScale>qualityFloor+.015){
    qualityScale=Math.max(qualityFloor,+(qualityScale*.88).toFixed(3));
    fitNasaRenderer();v1041LowWindows=0;v1041FastWindows=0;v1041LastChange=now;
   }else if(v1041FastWindows>=3&&qualityScale<.995){
@@ -5249,7 +5269,7 @@ function renderNasa(now){
 }
 addEventListener('resize',fitNasaRenderer);
 const v1045QualityButton=$('#v1045-quality');
-function v1045RefreshQuality(){v1045QualityButton.textContent=liteMode?'⚡ מצב קל פעיל · לחצו לאיכות מלאה':'⚡ הפעל מצב קל';v1045QualityButton.setAttribute('aria-pressed',String(liteMode));}
+function v1045RefreshQuality(){v1045QualityButton.textContent=liteMode?'⚡ מצב חירום קל · לחצו לחזרה לאיכות':'⚡ מצב חירום קל';v1045QualityButton.setAttribute('aria-pressed',String(liteMode));}
 v1045QualityButton.onclick=()=>{qualityButton.click();v1045RefreshQuality();v1045CloseTools();};
 qualityButton.addEventListener('click',()=>{
  liteMode=!liteMode;
@@ -6166,7 +6186,7 @@ function v2CrewWalk(dt,t,target){const d=target.clone().sub(player.position),dis
 function v2BoardCrew(){unifiedCrew.forEach((o,i)=>{rocket.add(o);o.position.copy(v17Seat(i));o.rotation.set(0,0,0);o.scale.setScalar(.78);v17Sit(o);});playerHeading=0;unifiedPhase='seated';unifiedTime=0;unifiedCaption.hidden=false;unifiedText.textContent='';unifiedGo.textContent='🚀 שיגור';unifiedGo.hidden=false;document.getElementById('joy').style.display='none';}
 function v2DropWrong(){v2FallParts=[];const roots=[[N2.S.part,assemblyGroups[0]], [...N3.parts(),assemblyGroups[1]], F25.parts.filter(p=>p.parent===f25Mount), [s4hull,assemblyGroups[3]]];for(const i of v2Bad){const items=(v16Missing.includes(i)?[v16Loose[i]]:roots[i]).filter(o=>o&&o.visible&&o.parent);for(let j=0;j<items.length;j++){const o=items[j],parent=o.parent,localPos=o.position.clone(),localQ=o.quaternion.clone(),localScale=o.scale.clone(),wasVisible=o.visible;scene.attach(o);v2FallParts.push({o,parent,localPos,localQ,localScale,wasVisible,start:o.position.clone(),rot:o.rotation.clone(),side:(i+j)%2?1:-1,i,j});}}}
 function v2Recover(){for(const p of v2FallParts){p.parent.add(p.o);p.o.position.copy(p.localPos);p.o.quaternion.copy(p.localQ);p.o.scale.copy(p.localScale);p.o.visible=p.wasVisible;}v2FallParts=[];rocket.position.y=v2LaunchStart;rocket.rotation.set(0,0,0);roofL.position.x=-7.6;roofR.position.x=7.6;for(const b of hangar.children)if(b.userData?.roofRail)b.visible=true;fire.visible=false;boardingStairs.position.x=0;boardingStairs.visible=false;umbilicals.forEach((c,i)=>{c.rotation.z=Math.PI/2;c.position.set(6.6,9+i*2,-9);});for(const o of unifiedCrew){scene.attach(o);o.scale.setScalar(1);o.userData.legs?.forEach(l=>{l.visible=true;l.rotation.x=0;});if(o.userData.bent)o.userData.bent.visible=false;}for(const o of unifiedCrew.slice(1))scene.remove(o);player.position.set(0,0,-20);player.visible=true;playerHeading=player.rotation.y=0;v16ClearTemporary();v16Results.hidden=true;player.position.set(0,0,-20);playerHeading=player.rotation.y=0;v1046LastEntry=-1;v2SeatGuestLayout(1);v7RestoreDoorway();hatchAmount=0;hatchPanel.position.x=0;refreshShip();if(v2Bent){scene.remove(v2Bent);v2Bent=null;}if(unifiedMachine)unifiedMachine.g.visible=false;v4OpenCabin(false);v4SetWorkshops(true);unifiedCaption.hidden=true;unifiedBoard.hidden=true;delete unifiedBoard.dataset.lastStation;unifiedPhase='assembly';unifiedTime=0;setMode('outside');document.getElementById('actions').style.display='flex';document.getElementById('joy').style.display='block';v2Door(1);stopStick();moveVel.set(0,0,0);v2Bad=[];v16Missing=[];}
-function v2FlightFrame(dt){unifiedTime+=dt;const t=unifiedTime,E=x=>THREE.MathUtils.smoothstep(x,0,1),J=document.getElementById('joy');v2Exit.hidden=true;v2Prep.hidden=true;v2ResetCam.hidden=true;v16MenuPrep.hidden=true;J.style.display='none';const cheer=['exit','suit-wait','suit','ready','prepare','approach'].includes(unifiedPhase);if(cheer)for(const sp of spectators){const o=sp.spectator;o.userData.arms.forEach((a,j)=>{a.rotation.x=-1.9+.35*Math.sin(t*7+sp.phase+j);a.rotation.z=j===0?-.25:.25;});o.position.y=.08*Math.max(0,Math.sin(t*5+sp.phase));}
+function v2FlightFrame(dt){unifiedTime+=dt;const t=unifiedTime,E=x=>THREE.MathUtils.smoothstep(x,0,1),J=document.getElementById('joy');v2Exit.hidden=true;v2Prep.hidden=true;v2ResetCam.hidden=true;v16MenuPrep.hidden=true;J.style.display='none';const cheer=['exit','suit-wait','suit','ready','prepare','approach'].includes(unifiedPhase);if(cheer)for(const sp of spectators){const o=sp.spectator;if(nasaPerfClassroom&&!o.visible)continue;o.userData.arms.forEach((a,j)=>{a.rotation.x=-1.9+.35*Math.sin(t*7+sp.phase+j);a.rotation.z=j===0?-.25:.25;});o.position.y=.08*Math.max(0,Math.sin(t*5+sp.phase));}
  if(unifiedPhase==='exit'){v2Door(doorAmount+dt*1.4);const center=new THREE.Vector3();unifiedCrew.forEach((o,i)=>{const a=unifiedStart[i],mid=new THREE.Vector3((i-1.5)*2.7,0,10),end=new THREE.Vector3((i-1.5)*2.7,0,31),q=E(t/8);o.position.copy(q<.65?a.clone().lerp(mid,q/.65):mid.clone().lerp(end,(q-.65)/.35));const direction=o.position.clone().sub(v17Previous.get(o)||a);v17Previous.set(o,o.position.clone());if(t<8&&direction.lengthSq()>1e-8)o.rotation.y=angleTo(o.rotation.y,Math.atan2(direction.x,direction.z),dt*6);else if(t>=8){if(!o.userData.v19SuitTurn){const from=o.rotation.y;const delta=-(((from-Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI));o.userData.v19SuitTurn={from,delta};}const {from,delta}=o.userData.v19SuitTurn;o.rotation.y=from+delta*E((t-8)/1.15);}v17Walk(o,t<8?2.2:0,i*.4,dt);center.add(o.position);});center.multiplyScalar(1/Math.max(1,unifiedCrew.length));v2View(center.clone().add(new THREE.Vector3(9,6,12)),center.clone().add(new THREE.Vector3(0,1.5,0)),dt,60);if(t>=9.5){unifiedPhase='suit-wait';unifiedTime=0;unifiedGo.textContent='לבישת חליפות חלל';unifiedGo.hidden=false;}}
  else if(unifiedPhase==='suit-wait'||unifiedPhase==='ready'){v2View(new THREE.Vector3(9,5.4,43),new THREE.Vector3(0,1.8,31),dt,60);if(unifiedPhase==='ready'){unifiedMachine.g.position.z=31+24*E(t/2.2);if(t>=2.2)unifiedMachine.g.visible=false;}}
  else if(unifiedPhase==='suit'){const g=unifiedMachine.g;g.position.z=42-11*E(t/1.7);v2View(new THREE.Vector3(10,6,43),new THREE.Vector3(0,1.9,31),dt,58);const drop=E((t-1.8)/1.4)*(1-E((t-4.1)/1.4));unifiedMachine.heads.forEach(h=>h.position.y=3.5-1.3*drop);if(t>3.4)unifiedCrew.forEach(unifiedSuit);if(t>5.8){unifiedPhase='ready';unifiedTime=0;unifiedText.textContent='';unifiedGo.textContent='יציאה לקראת שיגור';unifiedGo.hidden=false;}}
@@ -6460,5 +6480,142 @@ window.NASA_V16_TEST=()=>({phase:unifiedPhase,installed:[...installedModules],mi
 
 refreshShip();unifiedUpdate();
 
+let nasaPerfBatched=0,nasaPerfBatches=0;
+function nasaPerfBatchScenery(){
+ // Exact indexed geometry, original material and shadow flags, spatially grouped.
+ // Opaque, unreferenced scenery only; preserve all interactive objects and transparent sort order.
+ const seen=new Set();
+ for(const [parent,objects] of nasaPerfStaticSets){
+  const groups=new Map();
+  for(const o of objects){
+   if(seen.has(o))continue;seen.add(o);
+   const g=o.geometry,m=o.material;
+   if(o.parent!==parent||!o.isMesh||!o.visible||o.children.length||!g?.index||
+      !g.attributes.position||!g.attributes.normal||!g.attributes.uv||
+      Object.keys(g.attributes).some(k=>!['position','normal','uv'].includes(k))||
+      !m||Array.isArray(m)||m.transparent||m.opacity!==1||m.wireframe||o.userData.roofRail)continue;
+   // Keep culling granularity for the wide outdoor and indoor architecture.
+   const k=[m.uuid,o.castShadow,o.receiveShadow,o.renderOrder,o.layers.mask,
+     Math.floor(o.position.x/26),Math.floor(o.position.z/26)].join('|');
+   if(!groups.has(k))groups.set(k,[]);groups.get(k).push(o);
+  }
+  for(const list of groups.values()){
+   if(list.length<3)continue;
+   const attrs={position:[],normal:[],uv:[]},indices=[];
+   let offset=0;
+   try{
+    for(const o of list){
+     o.updateMatrix();
+     const g=o.geometry.clone();g.applyMatrix4(o.matrix);
+     for(const key of Object.keys(attrs)){
+      const values=g.attributes[key].array;
+      for(let i=0;i<values.length;i++)attrs[key].push(values[i]);
+     }
+     for(let i=0;i<g.index.count;i++)indices.push(g.index.array[i]+offset);
+     offset+=g.attributes.position.count;g.dispose();
+    }
+    const merged=new THREE.BufferGeometry();
+    for(const key of Object.keys(attrs))merged.setAttribute(key,new THREE.Float32BufferAttribute(attrs[key],key==='uv'?2:3));
+    merged.setIndex(indices);merged.computeBoundingSphere();merged.computeBoundingBox();
+    const first=list[0],mesh=new THREE.Mesh(merged,first.material);
+    mesh.castShadow=first.castShadow;mesh.receiveShadow=first.receiveShadow;mesh.renderOrder=first.renderOrder;mesh.layers.mask=first.layers.mask;
+    mesh.matrixAutoUpdate=false;mesh.updateMatrix();mesh.name='NASA perf: static architecture';
+    parent.add(mesh);
+    // Retain source geometry in memory for safety; only detached from scene, no mutation.
+    for(const o of list)parent.remove(o);
+    nasaPerfBatched+=list.length;nasaPerfBatches++;
+   }catch(e){console.warn('NASA static optimization skipped',e);}
+  }
+ }
+}
+
+if(nasaPerfClassroom)nasaPerfBatchScenery();
+
+ // Exact crowd instancing. Source NPCs keep the original animated arm/leg/hat rigs.
+ // Only the noninteractive spectators and their hats are instanced; player, peers, tools and task objects stay as-is.
+ let nasaV2CrowdMeshes=0,nasaV2CrowdBatches=0,nasaV2CrowdInstances=0;
+ const nasaV2CrowdActors=[],nasaV2CrowdGroups=[],nasaV2ZeroLights=[];
+ const nasaV2Frustum=new THREE.Frustum(),nasaV2ViewProjection=new THREE.Matrix4(),nasaV2TempMatrix=new THREE.Matrix4(),nasaV2Sphere=new THREE.Sphere(new THREE.Vector3(),5);
+ let nasaV2CrowdReady=false;
+ function nasaV2InitCrowd(){
+  if(!renderer.capabilities.isWebGL2&&!renderer.extensions.has('ANGLE_instanced_arrays'))return;
+  const groups=new Map();
+  for(const sp of spectators){
+   for(const root of [sp.spectator,sp.hat]){
+    const owner={root,active:false};nasaV2CrowdActors.push(owner);
+    root.traverse(o=>{
+     const g=o.geometry,m=o.material;
+     if(!o.isMesh||o.children.length||!g?.parameters||!['BoxGeometry','CylinderGeometry','SphereGeometry'].includes(g.type)||
+        !m?.isMeshStandardMaterial||m.isMeshPhysicalMaterial||m.transparent||m.opacity!==1||m.vertexColors||m.wireframe||
+        m.map||m.normalMap||m.roughnessMap||m.metalnessMap||m.emissiveMap||m.alphaMap||m.aoMap||m.envMap||m.displacementMap||
+        !o.visible||!o.parent)return;
+     // Geometry parameters and every relevant material setting match; only base color varies.
+     // THREE's linear instance colors multiply the white base material, yielding the exact source colors.
+     const k=JSON.stringify([g.type,g.parameters,m.type,m.metalness,m.roughness,m.side,m.shadowSide,m.flatShading,m.fog,m.toneMapped,m.depthTest,m.depthWrite,m.depthFunc,m.colorWrite,m.blending,m.alphaTest,m.emissive.r,m.emissive.g,m.emissive.b,m.emissiveIntensity,o.castShadow,o.receiveShadow,o.renderOrder,o.layers.mask]);
+     if(!groups.has(k))groups.set(k,[]);
+     o.updateMatrix();
+     groups.get(k).push({source:o,parent:o.parent,owner,local:o.matrix.clone(),color:m.color.clone()});
+    });
+   }
+  }
+  for(const list of groups.values()){
+   if(list.length<3)continue;
+   try{
+    const first=list[0].source,mat=first.material.clone();mat.color.set(0xffffff);
+    const mesh=new THREE.InstancedMesh(first.geometry,mat,list.length);
+    mesh.name='NASA V2 exact audience batch';mesh.castShadow=first.castShadow;mesh.receiveShadow=first.receiveShadow;mesh.renderOrder=first.renderOrder;mesh.layers.mask=first.layers.mask;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.frustumCulled=false;mesh.visible=false;mesh.count=0;
+    for(let i=0;i<list.length;i++){mesh.setColorAt(i,list[i].color);}
+    mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    scene.add(mesh);
+    for(const entry of list)entry.parent.remove(entry.source);
+    nasaV2CrowdGroups.push({mesh,list});
+    nasaV2CrowdMeshes+=list.length;nasaV2CrowdBatches++;
+   }catch(e){console.warn('NASA V2 audience group left unchanged',e);}
+  }
+  nasaV2CrowdReady=nasaV2CrowdGroups.length>0;
+ }
+ function nasaV2UpdateCrowd(){
+  if(!nasaV2CrowdReady)return;
+  camera.updateMatrixWorld(true);
+  nasaV2Frustum.setFromProjectionMatrix(nasaV2ViewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  const shadow=renderer.shadowMap.enabled&&sun.castShadow;
+  for(const a of nasaV2CrowdActors){
+   const root=a.root;
+   a.active=root.visible&&root.parent===scene;
+   if(!a.active)continue;
+   root.updateMatrixWorld(true);
+   nasaV2Sphere.center.setFromMatrixPosition(root.matrixWorld);nasaV2Sphere.center.y+=1.35;
+   // Loose group bounds retain offscreen shadow casters whenever shadows are enabled.
+   a.active=shadow||nasaV2Frustum.intersectsSphere(nasaV2Sphere);
+  }
+  nasaV2CrowdInstances=0;
+  for(const {mesh,list} of nasaV2CrowdGroups){
+   let n=0;
+   for(const e of list){
+    if(!e.owner.active)continue;
+    let p=e.parent,vis=true;
+    while(p&&p!==e.owner.root){if(!p.visible){vis=false;break;}p=p.parent;}
+    if(!vis||p!==e.owner.root)continue;
+    nasaV2TempMatrix.multiplyMatrices(e.parent.matrixWorld,e.local);
+    mesh.setMatrixAt(n,nasaV2TempMatrix);mesh.setColorAt(n,e.color);n++;
+   }
+   mesh.count=n;mesh.visible=n>0;
+   if(n){mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;}
+   nasaV2CrowdInstances+=n;
+  }
+ }
+ function nasaV2RenderScene(){
+  // Zero-intensity point lights add shader work but contribute no light. Restore visibility
+  // immediately after rendering to preserve all task/flight logic and every active light.
+  const hidden=[];
+  for(const light of nasaV2ZeroLights){if(light.visible&&light.intensity===0){light.visible=false;hidden.push(light);}}
+  try{nasaV2UpdateCrowd();renderer.render(scene,camera);}
+  finally{for(const light of hidden)light.visible=true;}
+ }
+
+scene.traverse(o=>{if(o.isPointLight)nasaV2ZeroLights.push(o);});
+nasaV2InitCrowd();
 requestAnimationFrame(tick);
 </script></body></html>
