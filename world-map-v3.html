@@ -1,17 +1,17 @@
 <!doctype html><html lang="he" dir="rtl"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#372449"><title>ממלכת הקולנוע – מפת העולם V6</title>
+<meta name="theme-color" content="#372449"><title>ממלכת הקולנוע – מפת העולם V7</title>
 <style>
 :root{font-family:Arial,"Noto Sans Hebrew",sans-serif;color:#fff7e6;--gold:#f7dca7;--plum:#3b284e}
 *{box-sizing:border-box}
 html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#3b2851}
-body{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr)}
+body{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
 button,a{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
 button{cursor:pointer}a{text-decoration:none}button:focus-visible,a:focus-visible{outline:2px solid #ffe2a4;outline-offset:4px}
 [hidden]{display:none!important}
-header{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;padding:7px clamp(12px,2.2vw,34px);background:linear-gradient(105deg,#30203f,#4d325f 55%,#372448);border-bottom:1px solid #d5b37b85;z-index:3}
-.brand{font-size:clamp(17px,2vw,23px);color:#ffe9c0;font-weight:800;white-space:nowrap;display:flex;gap:8px;align-items:center;letter-spacing:-.25px}.crown{font-size:24px;color:#f6d99d}
-.nav{display:flex;align-items:center;justify-content:flex-end;gap:7px}.navbtn{display:inline-flex;align-items:center;justify-content:center;border:1px solid #cfae7c9e;background:#674c7b52;min-height:34px;padding:7px 12px;border-radius:9px;font-size:13px;font-weight:700;white-space:nowrap}.navbtn:hover{background:#775589}.back{background:#624478;color:#ffeac4}
+header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;justify-content:space-between;gap:8px;min-height:48px;padding:7px clamp(12px,2.2vw,34px);background:linear-gradient(105deg,#30203f,#4d325f 55%,#372448);border-bottom:1px solid #d5b37b85;z-index:3}
+.brand{font-size:clamp(17px,2vw,23px);color:#ffe9c0;font-weight:800;white-space:nowrap;display:flex;justify-content:center;gap:8px;align-items:center;letter-spacing:-.25px}.crown{font-size:24px;color:#f6d99d}
+.nav{display:flex;align-items:center;justify-content:flex-end;gap:7px}.blessing{justify-self:start;color:#f5dca9;font-size:14px;font-weight:700;white-space:nowrap}.credit{min-height:24px;display:flex;align-items:center;justify-content:flex-end;padding:2px clamp(12px,2.2vw,34px);background:#372448;color:#f5dca9;font-size:12px;font-weight:600;border-top:1px solid #d5b37b55}.navbtn{display:inline-flex;align-items:center;justify-content:center;border:1px solid #cfae7c9e;background:#674c7b52;min-height:34px;padding:7px 12px;border-radius:9px;font-size:13px;font-weight:700;white-space:nowrap}.navbtn:hover{background:#775589}.back{background:#624478;color:#ffeac4}
 main{position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#786482 0%,#514065 56%,#342346 100%);isolation:isolate}
 .scroll{position:absolute;inset:0;direction:ltr;overflow:auto;overscroll-behavior:none;touch-action:none;scrollbar-width:none;-webkit-user-select:none;user-select:none;cursor:grab}
 .scroll::-webkit-scrollbar{display:none}.scroll.dragging{cursor:grabbing}
@@ -27,10 +27,10 @@ main{position:relative;overflow:hidden;background:radial-gradient(ellipse at 50%
 .signed .name{background:transparent;border:0;box-shadow:none;color:#4b2a61;text-shadow:0 1px 1px #fff6d8;padding:0;font-size:clamp(10px,1.73cqw,24px);font-weight:900}
 @media(hover:hover) and (pointer:fine){.overhead:hover .name{background:linear-gradient(145deg,#8563a3,#674583);box-shadow:0 4px 11px #45295755,0 0 12px #ffd99b28}.signed:hover .name{color:#6c3b87}}
 .landmark:focus-visible .name{outline:2px solid #ffe5a7;outline-offset:2px}
-@media(max-width:700px){header{padding:6px 10px;min-height:43px;gap:6px}.brand{font-size:16px;gap:5px}.crown{font-size:21px}.nav{gap:5px}.navbtn{min-height:32px;font-size:11px;padding:6px 9px}.original{font-size:11px}.name{border-radius:7px}.mainGate .name{gap:2px}.nav .original{width:34px;font-size:0;padding:0}.nav .original:after{content:"3D";font-size:12px;font-weight:800}.navbtn.back{padding-inline:7px}}
+@media(max-width:700px){.blessing{font-size:11px}.credit{min-height:21px;padding:2px 10px;font-size:11px}header{grid-template-columns:auto minmax(0,1fr) auto;padding:6px 10px;min-height:43px;gap:6px}.brand{font-size:16px;gap:5px}.crown{font-size:21px}.nav{gap:5px}.navbtn{min-height:32px;font-size:11px;padding:6px 9px}.original{font-size:11px}.name{border-radius:7px}.mainGate .name{gap:2px}.nav .original{width:34px;font-size:0;padding:0}.nav .original:after{content:"3D";font-size:12px;font-weight:800}.navbtn.back{padding-inline:7px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
-<header><div class="brand"><span class="crown" aria-hidden="true">♛</span><strong id="title">ממלכת התבונה</strong></div><div class="nav">
+<header><span class="blessing">בס״ד</span><div class="brand"><span class="crown" aria-hidden="true">♛</span><strong id="title">ממלכת התבונה</strong></div><div class="nav">
 <a class="navbtn site" id="site" href="https://idanahvan.my.canva.site/" target="_blank" rel="noopener">האתר הראשי</a>
 <a class="navbtn original" href="https://idanahvan-commits.github.io/cinema-kingdom-live/?r=ZYBD2P5H7L4DPBC" target="_blank" rel="noopener" id="original" title="כניסה לעולם הקולנוע התלת־ממדי המקורי" hidden>הקולנוע התלת־ממדי</a>
 <button class="navbtn back" type="button" id="back" hidden>חזרה למפה</button>
@@ -49,6 +49,7 @@ main{position:relative;overflow:hidden;background:radial-gradient(ellipse at 50%
 <a class="landmark hall signed" href="https://idanahvan-commits.github.io/technique-kingdom/%D7%9E%D7%9E%D7%9C%D7%9B%D7%AA%20%D7%94%D7%98%D7%9B%D7%A0%D7%99%D7%A7%D7%94%20v123.html" target="_blank" rel="noopener" style="--x:30.6;--y:46.5;--w:29;--h:47;--label:85%" aria-label="כניסה ישירה לממלכת הטכניקה"><span class="name">ממלכת הטכניקה</span></a>
 </div></div></section>
 </main>
+<footer class="credit">עידן אחוון</footer>
 <script>
 (()=>{"use strict";
 const q=id=>document.getElementById(id);
