@@ -813,7 +813,14 @@ v1042Restart.addEventListener('click',()=>{
 const touchDevice=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||
  (navigator.maxTouchPoints>1&&(matchMedia('(pointer: coarse)').matches||/Mac/i.test(navigator.platform)));
 const nasaPerfClassroom=true;
+const nasaV3Params=new URLSearchParams(location.search);
+const nasaV3Enabled=nasaV3Params.get('mode')!=='reference';
+const nasaV3LightCull=nasaV3Enabled&&nasaV3Params.get('cull')!=='0';
+const nasaV3ShaderEnabled=nasaV3Enabled&&nasaV3Params.get('shader')!=='0';
+let nasaV3ShaderPatched=false,nasaV3CulledLights=0,nasaV3MaxCulled=0;
+const nasaV4MotionEnabled=nasaV3Enabled&&nasaV3Params.get('motion')!=='0';
 const nasaPerfBalanced=false;
+let nasaAutoScale=1;
 const qualityKey='nasa_v22_hd_quality';
 // Full original lighting, crowd, geometry and pixel budget by default.
 let liteMode=false;
@@ -821,6 +828,25 @@ try{
  const saved=localStorage.getItem(qualityKey);
  if(saved==='lite'||saved==='full')liteMode=saved==='lite';
 }catch(_){}
+// Three r160: exact skip of zero-radiance local light contributions.
+// Do not change BRDF, attenuation, exposure, textures, shadow or material settings.
+// Fail closed if the loaded shader chunk is not the expected version.
+function nasaV3OptimizeShader(){
+ if(!nasaV3ShaderEnabled)return;
+ const name='lights_fragment_begin',src=THREE.ShaderChunk[name];
+ if(typeof src!=='string')return;
+ const point=src.indexOf('#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )');
+ const directional=src.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )');
+ if(point<0||directional<=point)return;
+ const local=src.slice(point,directional);
+ const direct='RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+ const parts=local.split(direct);
+ if(parts.length!==3||!local.includes('getPointLightInfo(')||!local.includes('getSpotLightInfo('))return;
+ const guarded=parts.join('if ( any( notEqual( directLight.color, vec3( 0.0 ) ) ) ) { '+direct+' }');
+ THREE.ShaderChunk[name]=src.slice(0,point)+guarded+src.slice(directional);
+ nasaV3ShaderPatched=true;
+}
+nasaV3OptimizeShader();
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x8fb8d5);
 scene.fog=new THREE.FogExp2(0x8fb8d5,.0025);
@@ -839,14 +865,22 @@ sun.shadow.mapSize.set(2048,2048);
 sun.shadow.camera.left=-95;sun.shadow.camera.right=95;
 sun.shadow.camera.top=95;sun.shadow.camera.bottom=-95;sun.shadow.bias=-0.00035;sun.shadow.normalBias=0.025;scene.add(sun);
 const mat=(c,metal=0,rough=.6)=>new THREE.MeshStandardMaterial({color:c,metalness:metal,roughness:rough});const steel=mat(0x667d92,.65,.36),dark=mat(0x182c42,.65,.4),white=mat(0xdce9f0,.45,.34),gold=mat(0xd9b76d,.65,.28),glass=new THREE.MeshPhysicalMaterial({color:0x7fc5ed,metalness:.15,roughness:.08,transparent:true,opacity:.52,side:THREE.DoubleSide});const glow=new THREE.MeshBasicMaterial({color:0x8fe7ff});const group=(parent,x=0,y=0,z=0)=>{let o=new THREE.Group();o.position.set(x,y,z);parent.add(o);return o};function box(p,x,y,z,w,h,d,m){let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;p.add(o);return o}function cyl(p,x,y,z,rt,rb,h,m,n=24){let o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,n),m);o.position.set(x,y,z);o.castShadow=true;p.add(o);return o}function sphere(p,x,y,z,r,m){let o=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),m);o.position.set(x,y,z);o.castShadow=true;p.add(o);return o}function textSprite(t,size=2,color='#f4f4fa'){let c=document.createElement('canvas');c.width=1024;c.height=200;let ctx=c.getContext('2d');ctx.clearRect(0,0,1024,200);ctx.font="800 105px 'Heebo','Noto Sans Hebrew',Arial,sans-serif";ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,512,104);let tex=new THREE.CanvasTexture(c);let o=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));o.scale.set(size*5,size,1);return o}
+// V3: exact material reuse only for explicitly identified immutable architecture.
+// These factory calls previously allocated visually identical materials separately.
+const nasaV3ArchitecturalMaterials=new Map();
+function nasaV3ArchitecturalMaterial(key,make){
+ if(!nasaV3Enabled)return make();
+ if(!nasaV3ArchitecturalMaterials.has(key))nasaV3ArchitecturalMaterials.set(key,make());
+ return nasaV3ArchitecturalMaterials.get(key);
+}
 // NASA Performance Lab V1: collect only explicitly static scenery, never task meshes.
 const nasaPerfStaticSets=[];
 function nasaPerfCapture(parent,from=0){if(nasaPerfClassroom)nasaPerfStaticSets.push([parent,parent.children.slice(from)]);}
 let nasaPerfSceneStart=scene.children.length;
-const floor=box(scene,0,-.32,0,350,.5,350,mat(0x576c6e));const road=box(scene,0,-.04,35,13,.06,125,mat(0x303c48));for(let z=-22;z<85;z+=10)box(scene,0,.02,z,.17,.025,4,mat(0xf0e7bd));
+const floor=box(scene,0,-.32,0,350,.5,350,mat(0x576c6e));const road=box(scene,0,-.04,35,13,.06,125,mat(0x303c48));for(let z=-22;z<85;z+=10)box(scene,0,.02,z,.17,.025,4,nasaV3ArchitecturalMaterial('road-mark',()=>mat(0xf0e7bd)));
 nasaPerfCapture(scene,nasaPerfSceneStart);
 // Hangar: large walk-in open-sided volume with sliding entrance doors.
-const hangar=group(scene,0,0,-30),W=78,H=32,D=95;box(hangar,0,-.1,0,W,.4,D,mat(0x596a72));box(hangar,-W/2,15,0,1.4,30,D,steel);box(hangar,W/2,15,0,1.4,30,D,steel);box(hangar,0,31,0,W,2,D,steel);box(hangar,0,16,-D/2, W,32,1.5,dark);for(let z=-42;z<=43;z+=13){for(let x of [-37,37])box(hangar,x,15,z,1.5,30,1.5,mat(0x9cabb7,.7));box(hangar,0,29,z,74,1,1,mat(0x839bad,.7));for(let x of [-24,0,24]){let light=box(hangar,x,28.7,z,12,.12,1,glow);light.material=glow}}for(let x=-30;x<=30;x+=15){box(hangar,x,0,0,.15,.06,85,mat(0xedd78a))}nasaPerfCapture(hangar);const doorL=box(hangar,-19,14,47,38,28,1,steel),doorR=box(hangar,19,14,47,38,28,1,steel);for(let d of [doorL,doorR]){for(let y=3;y<27;y+=3.5)box(d,0,y-14,.55,37,.10,.13,concretePlaceholder());for(let x=-16;x<=16;x+=5)box(d,x,0,.57,.15,27,.12,gold);}
+const hangar=group(scene,0,0,-30),W=78,H=32,D=95;box(hangar,0,-.1,0,W,.4,D,mat(0x596a72));box(hangar,-W/2,15,0,1.4,30,D,steel);box(hangar,W/2,15,0,1.4,30,D,steel);box(hangar,0,31,0,W,2,D,steel);box(hangar,0,16,-D/2, W,32,1.5,dark);for(let z=-42;z<=43;z+=13){for(let x of [-37,37])box(hangar,x,15,z,1.5,30,1.5,nasaV3ArchitecturalMaterial('hangar-post',()=>mat(0x9cabb7,.7)));box(hangar,0,29,z,74,1,1,nasaV3ArchitecturalMaterial('hangar-beam',()=>mat(0x839bad,.7)));for(let x of [-24,0,24]){let light=box(hangar,x,28.7,z,12,.12,1,glow);light.material=glow}}for(let x=-30;x<=30;x+=15){box(hangar,x,0,0,.15,.06,85,nasaV3ArchitecturalMaterial('hangar-floor-stripe',()=>mat(0xedd78a)))}nasaPerfCapture(hangar);const doorL=box(hangar,-19,14,47,38,28,1,steel),doorR=box(hangar,19,14,47,38,28,1,steel);for(let d of [doorL,doorR]){for(let y=3;y<27;y+=3.5)box(d,0,y-14,.55,37,.10,.13,concretePlaceholder());for(let x=-16;x<=16;x+=5)box(d,x,0,.57,.15,27,.12,gold);}
 function concretePlaceholder(){return mat(0x344e68,.65,.35)}const sign=textSprite('NASA  •  SPACECRAFT ASSEMBLY',3.5);sign.position.set(0,30,49);hangar.add(sign);// Signage is physically mounted on the moving door leaves.
 for(const [d,side] of [[doorL,-1],[doorR,1]]){
   const badge=group(d,0,0,.85);
@@ -896,7 +930,7 @@ for(let i=0;i<8;i++){
     const x=side*16;
     box(scene,x,.45,z,1.1,.9,1.1,concrete);
     cyl(scene,x,3,z,.17,.21,5.2,steel,12);
-    const light=sphere(scene,x,5.65,z,.53,led(0xd7f6ff));light.castShadow=false;
+    const light=sphere(scene,x,5.65,z,.53,nasaV3ArchitecturalMaterial('plaza-lamp',()=>led(0xd7f6ff)));light.castShadow=false;
     cyl(scene,x,5.2,z,.72,.72,.17,navy,20);
   }
 }
@@ -928,7 +962,7 @@ for(let i=0;i<22;i++){
 }
 for(let i=0;i<22;i++){
  let x=Math.sin(i*19.13)*4.6,y=Math.cos(i*7.41)*4.2;
- sphere(logo,x,y,.21,.055,led(0xffffff));
+ sphere(logo,x,y,.21,.055,nasaV3ArchitecturalMaterial('logo-star',()=>led(0xffffff)));
 }
 label(hangar,'SPACE FLIGHT CENTER',0,28.1,49.2,15,'#d9f4ff');
 label(hangar,'HANGAR 01  •  EXPLORER PROGRAM',0,25.8,49.2,13,'#ffe3a0');
@@ -5216,7 +5250,7 @@ function fitNasaRenderer(){
   Math.sqrt(maxPixels/Math.max(1,innerWidth*innerHeight)));
  // Sharp mode matches the original render budget; optional balanced mode is 90% linearly, not 66%.
  // Keep all station screens at original full sharpness when not using the manual emergency mode.
- const pixelRatio=!liteMode&&nasaPerfBalanced&&!taskView?originalRatio*.90:originalRatio;
+ const pixelRatio=!liteMode&&!taskView?originalRatio*nasaAutoScale:originalRatio;
  if(Math.abs(renderer.getPixelRatio()-pixelRatio)>.005)renderer.setPixelRatio(pixelRatio);
  if(qualityBench!==taskView){
   qualityBench=taskView;qualityButton.classList.toggle('at-workbench',taskView);resetQualitySample();
@@ -5246,7 +5280,7 @@ function applyNasaQuality(){
 }
 function renderNasa(now){
  if(qualityBench!==(benchActive||Boolean(window.__NASA_S4_TASK_VIEW)))fitNasaRenderer();
- nasaV2RenderScene();
+ nasaV2RenderScene(now);
  if(!qualitySampleStart){qualitySampleStart=now;qualityFrames=0;return;}
  qualityFrames++;
  if(now-qualitySampleStart<(nasaPerfClassroom?3000:6000))return;
@@ -6500,7 +6534,7 @@ function nasaPerfBatchScenery(){
    if(!groups.has(k))groups.set(k,[]);groups.get(k).push(o);
   }
   for(const list of groups.values()){
-   if(list.length<3)continue;
+   if(list.length<(nasaV3Enabled?2:3))continue;
    const attrs={position:[],normal:[],uv:[]},indices=[];
    let offset=0;
    try{
@@ -6570,7 +6604,7 @@ if(nasaPerfClassroom)nasaPerfBatchScenery();
     mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
     scene.add(mesh);
     for(const entry of list)entry.parent.remove(entry.source);
-    nasaV2CrowdGroups.push({mesh,list});
+    nasaV2CrowdGroups.push({mesh,list,colorSlots:list.map(e=>e.color)});
     nasaV2CrowdMeshes+=list.length;nasaV2CrowdBatches++;
    }catch(e){console.warn('NASA V2 audience group left unchanged',e);}
   }
@@ -6591,28 +6625,128 @@ if(nasaPerfClassroom)nasaPerfBatchScenery();
    a.active=shadow||nasaV2Frustum.intersectsSphere(nasaV2Sphere);
   }
   nasaV2CrowdInstances=0;
-  for(const {mesh,list} of nasaV2CrowdGroups){
-   let n=0;
+  for(const {mesh,list,colorSlots} of nasaV2CrowdGroups){
+   let n=0,colorDirty=false;
    for(const e of list){
     if(!e.owner.active)continue;
     let p=e.parent,vis=true;
     while(p&&p!==e.owner.root){if(!p.visible){vis=false;break;}p=p.parent;}
     if(!vis||p!==e.owner.root)continue;
     nasaV2TempMatrix.multiplyMatrices(e.parent.matrixWorld,e.local);
-    mesh.setMatrixAt(n,nasaV2TempMatrix);mesh.setColorAt(n,e.color);n++;
+    mesh.setMatrixAt(n,nasaV2TempMatrix);
+    if(!nasaV3Enabled||colorSlots[n]!==e.color){mesh.setColorAt(n,e.color);colorSlots[n]=e.color;colorDirty=true;}n++;
    }
    mesh.count=n;mesh.visible=n>0;
-   if(n){mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;}
+   if(n){mesh.instanceMatrix.needsUpdate=true;if(colorDirty)mesh.instanceColor.needsUpdate=true;}
    nasaV2CrowdInstances+=n;
   }
  }
- function nasaV2RenderScene(){
-  // Zero-intensity point lights add shader work but contribute no light. Restore visibility
-  // immediately after rendering to preserve all task/flight logic and every active light.
+ // Exact local-light culling: only finite-range, non-shadow-casting lights
+ // whose entire influence sphere lies outside the camera frustum. Generous padding
+ // and hysteresis prevent changes around edges and reduce shader variant churn.
+ const nasaV3LightFrustum=new THREE.Frustum(),nasaV3LightVP=new THREE.Matrix4();
+ const nasaV3LightSphere=new THREE.Sphere(),nasaV3Outside=new WeakSet();
+ function nasaV3CullLights(hidden){
+  nasaV3CulledLights=0;
+  if(!nasaV3LightCull)return;
+  camera.updateMatrixWorld(true);
+  nasaV3LightFrustum.setFromProjectionMatrix(nasaV3LightVP.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  for(const light of nasaV2ZeroLights){
+   if(!light.visible||light.intensity<=0||light.castShadow||!Number.isFinite(light.distance)||light.distance<=0||!(light.decay>0)){nasaV3Outside.delete(light);continue;}
+   light.updateWorldMatrix(true,false);
+   nasaV3LightSphere.center.setFromMatrixPosition(light.matrixWorld);
+   // Three.js PointLight distance is measured in world units. The extra margin
+   // is purely conservative: no visible surface can receive the removed light.
+   nasaV3LightSphere.radius=light.distance+(nasaV3Outside.has(light)?7:12);
+   if(!nasaV3LightFrustum.intersectsSphere(nasaV3LightSphere)){
+    nasaV3Outside.add(light);light.visible=false;hidden.push(light);nasaV3CulledLights++;
+   }else nasaV3Outside.delete(light);
+  }
+  nasaV3MaxCulled=Math.max(nasaV3MaxCulled,nasaV3CulledLights);
+ }
+ 
+// V4 motion governor. Keep the V3 pixel budget unchanged until sustained free movement
+// on a slow device. Never change geometry, texture sizes, lights or render cadence.
+function createMotionQualityGovernor(){
+ const floor=.80;
+ let scale=1,last=null,lastChange=-Infinity,firstMove=null,lastMove=-Infinity,ema=null,fullEma=null,samples=0;
+ const set=(next,now)=>{next=Math.max(floor,Math.min(1,Math.round(next*20)/20));if(next!==scale){scale=next;lastChange=now;ema=null;samples=0;}return scale;};
+ function reset(now,clear=false){
+  last=null;firstMove=null;lastMove=-Infinity;ema=null;samples=0;if(clear)fullEma=null;
+  return set(1,now);
+ }
+ function step(now,moving,protectedView){
+  if(!Number.isFinite(now))return scale;
+  if(protectedView){return reset(now);}
+  const dt=last===null?null:now-last;last=now;
+  if(dt!==null&&(dt<=0||dt>350)){return reset(now);}
+  if(dt!==null&&dt>=4&&now-lastChange>=500){
+   const bounded=Math.min(100,dt);
+   ema=ema===null?bounded:ema*.87+bounded*.13;samples++;
+   if(scale===1)fullEma=fullEma===null?bounded:fullEma*.91+bounded*.09;
+  }
+  if(moving){
+   if(firstMove===null||now-lastMove>230)firstMove=now;
+   lastMove=now;
+  }else if(now-lastMove>230){
+   firstMove=null;
+   return set(1,now);
+  }
+  if(firstMove===null||now-firstMove<150)return scale;
+  if(scale===1&&now-lastChange>=550&&fullEma!==null){
+   const goal=fullEma>=34?.80:fullEma>=29?.85:fullEma>=25?.90:fullEma>=22?.95:1;
+   return set(goal,now);
+  }
+  if(scale<1&&samples>=10&&now-lastChange>=1500&&ema!==null&&ema>28.5&&scale>floor)return set(scale-.05,now);
+  if(scale<1&&samples>=15&&now-lastChange>=2500&&ema!==null&&ema<18.5)return set(scale+.05,now);
+  return scale;
+ }
+ return {step,reset,current:()=>scale,fullFrameMs:()=>fullEma};
+}
+const nasaV4Governor=createMotionQualityGovernor();
+let nasaV4LastPose=null,nasaV4MinMotionScale=1,nasaV4ResizeCount=0;
+function nasaV4ApplyScale(next){
+ if(Math.abs(nasaAutoScale-next)<.001)return;
+ nasaAutoScale=next;nasaV4MinMotionScale=Math.min(nasaV4MinMotionScale,next);nasaV4ResizeCount++;
+ fitNasaRenderer(); // change only once before the real render, never after it
+}
+function nasaV4RestoreHD(){
+ const now=performance.now();
+ nasaV4Governor.reset(now);nasaV4LastPose=null;
+ nasaV4ApplyScale(1);
+}
+function nasaV4UpdateMotion(now){
+ if(!Number.isFinite(now))now=performance.now();
+ if(!nasaV4MotionEnabled){return;}
+ const locked=liteMode||document.hidden||nasaPaused||intro>0||v1043BriefShowing||
+   unifiedPhase!=='assembly'||!['outside','ramp'].includes(state)||
+   benchActive||N2.S.active||N3.S.active||s4.open||Boolean(window.__NASA_S4_TASK_VIEW)||
+   F25.cartMode||F25.needsReturn||['dock','installing','loadingAnim'].includes(F25.phase)||
+   Boolean(window.__NASA_V88_RETURN_ACTIVE)||!document.getElementById('v88MissionBoard')?.hidden;
+ // Only real translation or turning is measured. Camera bob and character idle animation
+ // are not treated as movement, and all engineering workshops are protected.
+ let moving=false;
+ if(!locked&&nasaV4LastPose){
+  const dt=(now-nasaV4LastPose.now)/1000;
+  if(dt>0&&dt<.35){
+   const dx=player.position.x-nasaV4LastPose.x,dz=player.position.z-nasaV4LastPose.z;
+   const dyaw=playerHeading-nasaV4LastPose.yaw;
+   moving=Math.hypot(dx,dz)/dt>.15||Math.abs(Math.atan2(Math.sin(dyaw),Math.cos(dyaw)))/dt>.12;
+  }
+ }
+ nasaV4LastPose=locked?null:{now,x:player.position.x,z:player.position.z,yaw:playerHeading};
+ const next=nasaV4Governor.step(now,moving,locked);
+ nasaV4ApplyScale(next);
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)nasaV4RestoreHD();});
+function nasaV2RenderScene(now){
+  nasaV4UpdateMotion(now);
   const hidden=[];
-  for(const light of nasaV2ZeroLights){if(light.visible&&light.intensity===0){light.visible=false;hidden.push(light);}}
-  try{nasaV2UpdateCrowd();renderer.render(scene,camera);}
-  finally{for(const light of hidden)light.visible=true;}
+  try{
+   for(const light of nasaV2ZeroLights){if(light.visible&&light.intensity===0){light.visible=false;hidden.push(light);}}
+   nasaV3CullLights(hidden);
+   nasaV2UpdateCrowd();renderer.render(scene,camera);
+  }finally{for(const light of hidden)light.visible=true;}
  }
 
 scene.traverse(o=>{if(o.isPointLight)nasaV2ZeroLights.push(o);});
