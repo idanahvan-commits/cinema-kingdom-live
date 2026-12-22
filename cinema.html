@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl"><head>
 <meta charset="utf-8"><base href="https://idanahvan-commits.github.io/cinema-kingdom-live/"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#211333"><meta name="description" content="ממלכת התבונה - מפגש תלת ממדי משותף בממלכה קסומה">
-<title>ממלכת הקולנוע — V87.3.1 · מנוע V21</title>
+<title>ממלכת הקולנוע — V87.3.1</title>
 <style>
 /* V56: readable, correctly ordered participant names, free of mirrored textures. */
 #avatar-names{position:fixed;inset:0;z-index:7;pointer-events:none;overflow:hidden;direction:rtl}
@@ -326,11 +326,7 @@ html,body{width:100%;height:100%;height:100dvh;margin:0;overflow:hidden}
 :fullscreen #scene,:fullscreen #hud,:fullscreen #topbuttons{box-sizing:border-box}
 :fullscreen #scene{inset:0!important;width:100%!important;height:100%!important}
 </style>
-</head><body><style id="cinema-v21-map-styles">
-#cinema-map-2d{position:fixed;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));z-index:2147483647;width:54px;height:42px;display:flex;align-items:center;justify-content:center;border:1px solid #fff0bc;border-radius:13px;background:linear-gradient(145deg,#fff0b8,#dba455);color:#372444!important;text-decoration:none;font:800 17px Arial;direction:ltr;box-shadow:0 3px 14px #120b26a0;pointer-events:auto;touch-action:manipulation}
-#cinema-map-2d:hover{filter:brightness(1.08)}#cinema-map-2d:focus-visible{outline:3px solid white;outline-offset:3px}
-#topbuttons{left:74px!important}@media(max-width:700px){#topbuttons{left:9px!important;top:max(62px,calc(env(safe-area-inset-top) + 52px))!important}}
-</style><a id="cinema-map-2d" target="_blank" rel="noopener noreferrer" href="world-map-v3.html" title="פתיחת המפה בלשונית חדשה" aria-label="פתיחת מפת הממלכות בלשונית חדשה (2D)">2D</a>
+</head><body>
 
 
 
@@ -2455,7 +2451,7 @@ function updateMovement(dt){
  // and fast but not abrupt inertial response. No forced acceleration when turning.
  let velocity=0;
  if(direction){
-   userYaw-=v21LiveSteer(direction.turn,dt);
+   userYaw-=direction.turn*STEER_RADIANS_PER_SECOND*dt;
    velocity=V856_FOOT_PACE*direction.forward;
  }
  player.rotation.y=userYaw;
@@ -2925,104 +2921,8 @@ function v834ProtectAvatars(dt){
  for(const r of remote.values()){if(!r.g||r.data?.zone!=='exterior'||r.data?.isMounted)continue;
   v834FadeCharacter(r.g,dt,v834DistanceToMovingRide(r.g.position.x,r.g.position.z)<3.7);}
 }
-
-/* V21 live engine: selected non-content changes only. The experiment's
-   demo-only auth restrictions, alternate lighting, UI and world changes
-   are NOT included. ?engine=original bypasses runtime optimizations. */
-const v21LiveEnabled=new URLSearchParams(location.search).get('engine')!=='original';
-window.CINEMA_ENGINE_VERSION='V21 · live';
-let v21ContextLost=false,v21TurnRate=0,v21Scale=1,v21FrameAt=0,v21TuneAt=-1e9,v21MoveAt=-1e9,v21SlowFrames=[];
-let v21Lights=[],v21LightScanAt=-1e9,v21LightCulling=false;
-const v21LightFrustum=new THREE.Frustum(),v21LightVP=new THREE.Matrix4(),v21LightBounds=new THREE.Sphere();
-function v21Yield(){return new Promise(resolve=>setTimeout(resolve,0));}
-function v21LiveReset(){
- v21TurnRate=0;v21FrameAt=0;v21SlowFrames=[];v21MoveAt=-1e9;
-}
-function v21LiveSteer(turn,dt){
- if(!v21LiveEnabled)return turn*STEER_RADIANS_PER_SECOND*dt;
- if(!turn){v21TurnRate=0;return 0;}
- if(v21TurnRate*turn<0)v21TurnRate=0;
- const tau=.045,k=Math.exp(-Math.max(0,dt)/tau);
- const angle=turn*dt+(v21TurnRate-turn)*tau*(1-k);
- v21TurnRate=turn+(v21TurnRate-turn)*k;
- return angle*STEER_RADIANS_PER_SECOND;
-}
-function v21LivePacing(now){
- if(!v21LiveEnabled||!renderer||!camera||!player)return;
- const elapsed=v21FrameAt?now-v21FrameAt:0;v21FrameAt=now;
- const input=getDirectionInput(),motion=zone==='exterior'&&!seated&&!autoSeat&&!selfieMode&&!v86NasaEntering&&!vMallEntering&&
-    (!!input||Math.hypot(movement.x,movement.z)>.08||!!(v832MountedId&&Math.abs(v832Mounts[v832MountedId]?.speed||0)>.12));
- if(motion)v21MoveAt=now;
- if(!motion&&now-v21MoveAt>950){
-  v21SlowFrames=[];
-  if(v21Scale<1){
-    renderer.setPixelRatio(v873MaxDPR||1);v21Scale=1;v21TuneAt=now;
-  }
-  return;
- }
- if(!motion||elapsed<=0||elapsed>400)return;
- v21SlowFrames.push({at:now,ms:elapsed});
- v21SlowFrames=v21SlowFrames.filter(x=>now-x.at<650).slice(-24);
- if(now-v21TuneAt<1300||v21SlowFrames.length<5)return;
- const slow=v21SlowFrames.filter(x=>x.ms>=40).length;
- const mean=v21SlowFrames.reduce((a,x)=>a+x.ms,0)/v21SlowFrames.length;
- let target=v21Scale;
- if(slow>=4&&mean>39)target=Math.max(.80,Math.round((v21Scale-.05)*100)/100);
- else if(v21SlowFrames.length>=15&&mean<24&&v21Scale<1)target=Math.min(1,Math.round((v21Scale+.05)*100)/100);
- if(target!==v21Scale){
-   renderer.setPixelRatio((v873MaxDPR||1)*target);v21Scale=target;v21TuneAt=now;v21SlowFrames=[];
- }
-}
-function v21PrepareLights(now){
- // Only finite unshadowed point/spot lights whose ENTIRE influence sphere
- // is outside the current camera frustum are skipped. Lamp meshes remain.
- // No shaders, light intensities, materials or shadows are altered.
- if(now-v21LightScanAt>2500){
-  v21Lights=[];scene.traverse(o=>{if((o.isPointLight||o.isSpotLight)&&!o.children.length)v21Lights.push(o);});
-  v21LightScanAt=now;
- }
- camera.updateMatrixWorld(true);
- v21LightFrustum.setFromProjectionMatrix(v21LightVP.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
- const hidden=[];
- for(const light of v21Lights){
-  if(!light.visible||light.children.length||light.castShadow||!(light.distance>0)||!(light.decay>0))continue;
-  let connected=light,p=light;while(p&&p!==scene&&p.visible)p=p.parent;
-  if(p!==scene)continue;
-  light.updateWorldMatrix(true,false);
-  v21LightBounds.center.setFromMatrixPosition(light.matrixWorld);
-  // Conservative 2 metre buffer avoids numeric and angular edge flicker.
-  v21LightBounds.radius=light.distance+2;
-  if(!v21LightFrustum.intersectsSphere(v21LightBounds))hidden.push(light);
- }
- return hidden;
-}
-function v21LiveRender(now){
- if(!v21LiveEnabled){renderer.render(scene,camera);return;}
- // Exact culling only becomes active when this machine measures sustained
- // low performance. Do not oscillate the light program on threshold edges.
- if(v854MeasuredFPS>0&&v854MeasuredFPS<35)v21LightCulling=true;
- try{v21LivePacing(now);}catch(e){console.warn('V21 pacing fallback',e);}
- let hidden=[];
- if(v21LightCulling&&zone==='exterior')try{hidden=v21PrepareLights(now);}catch(e){console.warn('V21 light culling fallback',e);}
- try{
-  for(const light of hidden)light.visible=false;
-  renderer.render(scene,camera);
- }finally{for(const light of hidden)light.visible=true;}
-}
-async function v21WarmGeometry(){
- if(!v21LiveEnabled)return;
- // Only cache missing static geometry bounds, yield to the progress UI.
- const needed=new Set();scene.traverse(o=>{if(o.isMesh&&!o.isSkinnedMesh&&o.geometry?.attributes?.position&&!o.geometry.boundingSphere)needed.add(o.geometry);});
- let at=performance.now();
- for(const geometry of needed){
-  try{geometry.computeBoundingSphere();}catch(_){}
-  if(performance.now()-at>9){await v21Yield();at=performance.now();}
- }
-}
-document.addEventListener('visibilitychange',v21LiveReset);
-
 function draw(now){
- requestAnimationFrame(draw);if(!loadersDone||v21ContextLost){last=now;return;}
+ requestAnimationFrame(draw);if(!loadersDone)return;
  if(v86NasaActive){last=now;v854StatsStarted=0;if(now-syncAt>310){syncAt=now;syncSelf(true);}v86NasaSendPeers(now);return;}
  if(exileOpen){last=now;v854StatsStarted=0;return;}
  if(v86NasaCovered||vMallCovered){last=now;v854StatsStarted=0;return;}
@@ -3030,10 +2930,9 @@ function draw(now){
  // V87.3: render at the display's real cadence, without the forced 20-35 FPS
  // throttle that made even capable tablets look choppy. Adaptive resolution
  // below protects weaker GPUs instead of imposing a universal frame cap.
- if(document.hidden){last=now;v854StatsStarted=0;v21LiveReset();return;}
+ if(document.hidden){last=now;v854StatsStarted=0;return;}
  const dt=Math.min(Math.max(0,(now-last)/1000),.24);last=now;clock+=dt;
  if(!v86NasaEntering&&!vMallEntering){
-  if(!getDirectionInput()?.turn||v832MountedId||seated||autoSeat||selfieMode)v21TurnRate=0;
   if(!selfieMode)updateMovement(dt);else{movement.x=0;movement.z=0;}
   if(!v86NasaEntering&&!vMallEntering)v832UpdateJourney(dt);
  }
@@ -3091,7 +2990,7 @@ function draw(now){
  if(zone==='theater'&&!autoSeat){world.visible=false;ext.visible=false;lobby.visible=false;sky.visible=false;}
  if(!V854_MOBILE_GPU||now-v854LastAvatarProtect>70){v834ProtectAvatars(dt);v854LastAvatarProtect=now;}
  player.visible=!retiredHost;
- v21LiveRender(now);v854MonitorPerformance(now);syncWorldScreen();renderAvatarNames();
+ renderer.render(scene,camera);v854MonitorPerformance(now);syncWorldScreen();renderAvatarNames();
 }
 function improveModelTextureClarity(root){
  const maxAniso=Math.min(V854_MOBILE_GPU?(V861_LITE_SCENERY?2:6):8,renderer.capabilities.getMaxAnisotropy());
@@ -4217,14 +4116,14 @@ function createCinemaRenderer(){
 }
 async function buildScene(){setProgress(8,'מכינים תאורה, גנים, שמיים ודמויות...');scene=new THREE.Scene();scene.background=new THREE.Color(0x8e94c1);camera=new THREE.PerspectiveCamera(64,innerWidth/innerHeight,.24,3800);
  renderer=createCinemaRenderer();v873MaxDPR=v854RenderDPR;renderer.setPixelRatio(v854RenderDPR);renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.38;renderer.shadowMap.enabled=!V866_STREAMLINED_SCENE&&innerWidth>900&&(!V854_MOBILE_GPU||!V854_LOW_MEMORY);renderer.shadowMap.type=THREE.PCFSoftShadowMap;$('#scene').append(renderer.domElement);
- renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();v21ContextLost=true;v21LiveReset();console.warn('Royal kingdom: graphics context lost');note('הדפדפן משחזר את הגרפיקה. ניתן לפתוח את המפה באמצעות 2D.');});
- renderer.domElement.addEventListener('webglcontextrestored',()=>{v21ContextLost=false;v21LiveReset();last=performance.now();renderer.shadowMap.needsUpdate=true;console.info('Royal kingdom: graphics restored');});
+ renderer.domElement.addEventListener('webglcontextlost',()=>{console.warn('Royal kingdom: graphics context lost');note('הטאבלט מאתחל את הגרפיקה. מומלץ לסגור אפליקציות אחרות.');});
+ renderer.domElement.addEventListener('webglcontextrestored',()=>{console.info('Royal kingdom: graphics restored');});
  if(!V866_STREAMLINED_SCENE)try{const pmrem=new THREE.PMREMGenerator(renderer);const env=pmrem.fromScene(new RoomEnvironment(renderer),.05);scene.environment=env.texture;pmrem.dispose()}catch(e){console.warn('No reflection probes',e)}
- if(v21LiveEnabled)await v21Yield();buildDecor();if(v21LiveEnabled)await v21Yield();v80AddEnvironment();if(v21LiveEnabled)await v21Yield();buildTheater('function');if(v21LiveEnabled)await v21Yield();buildTheater('tech');theater=theaters.function;const loader=new GLTFLoader();setProgress(38,'טוענים את מבנה הקולנוע המפוסל...');if(v21LiveEnabled)await v21Yield();
+ buildDecor();v80AddEnvironment();buildTheater('function');buildTheater('tech');theater=theaters.function;const loader=new GLTFLoader();setProgress(38,'טוענים את מבנה הקולנוע המפוסל...');
  async function fetchModel(k,p){if(window.KINGDOM_EMBED_MODELS?.[k]){const raw=atob(window.KINGDOM_EMBED_MODELS[k]),arr=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)arr[i]=raw.charCodeAt(i);return (await new Promise((resolve,reject)=>loader.parse(arr.buffer,'',resolve,reject))).scene}return (await loader.loadAsync(p)).scene}
  ext=await fetchModel('exterior','assets/cinema_exterior.glb');improveModelTextureClarity(ext);v80PolishExterior();ext.visible=false;scene.add(ext);replaceModelSigns(ext,{cinema_title:'cinema_main.png'});v81FinishRoyalPalace();
  // V82.1: independently authored fully 3D GLB garden asset, not a photo backdrop.
- setProgress(46,'מטעינים עצים מפוסלים וגנים מלכותיים תלת־ממדיים...');if(v21LiveEnabled)await v21Yield();
+ setProgress(46,'מטעינים עצים מפוסלים וגנים מלכותיים תלת־ממדיים...');
  if(!V866_STREAMLINED_SCENE){try{await v82LoadRoyalGardens(loader);}catch(err){console.error('V82 garden load failed',err);window.V82_ART={gardensLoaded:false,error:String(err?.message||err)};}}else{window.V82_ART={gardensLoaded:false,lowMemoryFallback:true};console.info('Royal Kingdom: low-memory scenery profile, garden GLB deferred');}
  // V82.2 all visible scenery and drive route are loaded BEFORE the world can be entered.
  setProgress(53,'פותחים את דרך המסע ומטעינים רכב תלת־ממדי מלכותי...');
@@ -4288,7 +4187,7 @@ async function buildScene(){setProgress(8,'מכינים תאורה, גנים, ש
  // View from the lobby entrance: RIGHT (+X) = Function; LEFT (-X) = Technique.
   for(const e of [ext,lobby])e.traverse(obj=>{if(obj.isMesh){obj.receiveShadow=innerWidth>1000;obj.castShadow=false}});
  setProgress(77,'יוצרים דמויות, נבחרות ומבקרים...');makeNPCs();makeMe(selected);placeInZone('exterior');setProgress(94,'מכינים מראש את הרצפות והמודלים...');
- v852StabilizeGround();await v21WarmGeometry();if(v21LiveEnabled)await v21Yield();
+ v852StabilizeGround();
  if(!V866_STREAMLINED_SCENE)try{renderer.compile(scene,camera)}catch(e){console.warn('Shaders could not be precompiled',e)}
  initInput();setupWallExitPicking();loadersDone=true;last=performance.now();requestAnimationFrame(draw);setProgress(100,'ברוכים הבאים');}
 // --- Input: one joystick, mouse/touch look with both axes inverted from v36. ---
