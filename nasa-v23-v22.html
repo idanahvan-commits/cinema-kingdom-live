@@ -752,7 +752,8 @@ if(v1042ResetRequested){
  // Restart starts just INSIDE the hangar, past the first-time glass plaque.
  if(nasaStart){nasaStart.position={x:0,z:10.8,yaw:Math.PI,state:'outside'};nasaStart.showOpening=false;}
 }
-let nasaPaused=Boolean(nasaStart);
+const nasaExplicitRendererSwitch=Boolean(nasaStart)&&new URLSearchParams(location.search).get('nasaSwitch')==='1';
+let nasaPaused=Boolean(nasaStart)&&!nasaExplicitRendererSwitch;
 // A renderer switch reloads the active cinema iframe; the parent only sends
 // resume on the first entrance. Preserve its existing active/paused state.
 if(nasaStart){try{const frame=window.frameElement;if(frame?.id==='v86-nasa-frame'&&frame.ownerDocument.getElementById('v86-nasa-layer')?.classList.contains('active'))nasaPaused=false;}catch(_error){}}
@@ -6488,7 +6489,7 @@ function close(){remember();modal.hidden=true;}
 function open(){modal.hidden=false;modal.querySelector('[data-mode="'+active+'"]').focus();}
 button.addEventListener('click',open);
 modal.querySelector('[data-close]').onclick=close;
-modal.addEventListener('click',e=>{const next=e.target.closest('[data-mode]')?.dataset.mode;if(!next)return;if(next===active){close();return;}if(!confirm('מעבר לגרסה אחרת יטען את הממלכה מחדש. להמשיך?'))return;try{localStorage.setItem(key,next)}catch(e){}const u=new URL(files[next],location.href);u.search=location.search;u.hash=location.hash;u.searchParams.set('nasaDual',next);u.searchParams.set('nasaRelease','v23');location.replace(u.href);});
+modal.addEventListener('click',e=>{const next=e.target.closest('[data-mode]')?.dataset.mode;if(!next)return;if(next===active){close();return;}if(!confirm('מעבר לגרסה אחרת יטען את הממלכה מחדש. להמשיך?'))return;try{localStorage.setItem(key,next)}catch(e){}const u=new URL(files[next],location.href);u.search=location.search;u.hash=location.hash;u.searchParams.set('nasaDual',next);u.searchParams.set('nasaSwitch','1');u.searchParams.set('nasaRelease','v23r2');location.replace(u.href);});
 modal.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
 // The game starts directly; settings open only on a deliberate click.
 })();
