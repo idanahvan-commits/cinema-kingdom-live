@@ -136,7 +136,7 @@ function controlsState(){
  for(let b of controls79.children)b.disabled=!running||(!learning&&paused);
  $('pause').hidden=!active||!learning;
  $('pause').disabled=!canPause;
- $('playIcon').hidden=!paused;$('playText').hidden=!paused;$('pauseIcon').hidden=paused;
+ $('playIcon').toggleAttribute('hidden',!paused);$('playText').hidden=!paused;$('pauseIcon').toggleAttribute('hidden',paused);
  $('pause').setAttribute('aria-pressed',String(paused&&learning));
  const playbackLabel=paused?'Play':'Pause';$('pause').setAttribute('aria-label',playbackLabel);$('pause').title=playbackLabel;
  $('resetStage').hidden=!learning||!trans79?.checkpoint;
