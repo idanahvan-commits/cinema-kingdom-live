@@ -1,4 +1,4 @@
-<!doctype html><html lang="he" dir="rtl"><head><script>(function(){const p=new URLSearchParams(location.search);let saved=null;try{saved=localStorage.getItem('nasaPerformanceModeV23')}catch(e){}if(p.get('nasaDual')==='hd'||(!p.has('nasaDual')&&saved==='hd')){const u=new URL('nasa-v23-v22.html',location.href);u.search=location.search;u.hash=location.hash;u.searchParams.set('nasaDual','hd');u.searchParams.set('nasaRelease','v23');location.replace(u.href);}})();</script><style>/* Hide the laboratory diagnostics overlay from players; preserve the existing performance engine. */ #kingdom-perf-diagnostics-v1,#nasa-player-perf-meter{display:none!important;visibility:hidden!important;pointer-events:none!important}</style><meta name="robots" content="noindex,nofollow"><script>{
+<!doctype html><html lang="he" dir="rtl"><head><script>(function(){const p=new URLSearchParams(location.search);let saved=null;try{saved=localStorage.getItem('nasaPerformanceModeV23')}catch(e){}if(p.get('nasaDual')==='hd'||(!p.has('nasaDual')&&saved==='hd')){const u=new URL('nasa-v23-v22.html',location.href);u.search=location.search;u.hash=location.hash;u.searchParams.set('nasaDual','hd');u.searchParams.set('nasaRelease','v23r2');location.replace(u.href);}})();</script><style>/* Hide the laboratory diagnostics overlay from players; preserve the existing performance engine. */ #kingdom-perf-diagnostics-v1,#nasa-player-perf-meter{display:none!important;visibility:hidden!important;pointer-events:none!important}</style><meta name="robots" content="noindex,nofollow"><script>{
 const p=new URLSearchParams(location.search),ref=p.get('mode')==='reference',motionAdaptive=!ref&&p.get('motion')!=='0';
 window.KPD_CONFIG={world:ref?'nasa-v4-reference':motionAdaptive?'nasa-v4':'nasa-v4-hd',title:'ממלכת נאס״א',motionAdaptive,source:ref?'NASA V2 — השוואה באיכות מלאה':motionAdaptive?'NASA Performance V4 — חדות מלאה במנוחה, 80–100% בתנועה בלבד':'NASA Performance V4 HD — חדות מלאה בכל מצב'};
 }</script><script>(function engine(){
@@ -985,7 +985,8 @@ if(v1042ResetRequested){
  // Restart starts just INSIDE the hangar, past the first-time glass plaque.
  if(nasaStart){nasaStart.position={x:0,z:10.8,yaw:Math.PI,state:'outside'};nasaStart.showOpening=false;}
 }
-let nasaPaused=Boolean(nasaStart);
+const nasaExplicitRendererSwitch=Boolean(nasaStart)&&new URLSearchParams(location.search).get('nasaSwitch')==='1';
+let nasaPaused=Boolean(nasaStart)&&!nasaExplicitRendererSwitch;
 // A renderer switch reloads the active cinema iframe; the parent only sends
 // resume on the first entrance. Preserve its existing active/paused state.
 if(nasaStart){try{const frame=window.frameElement;if(frame?.id==='v86-nasa-frame'&&frame.ownerDocument.getElementById('v86-nasa-layer')?.classList.contains('active'))nasaPaused=false;}catch(_error){}}
@@ -7050,7 +7051,7 @@ function close(){remember();modal.hidden=true;}
 function open(){modal.hidden=false;modal.querySelector('[data-mode="'+active+'"]').focus();}
 button.addEventListener('click',open);
 modal.querySelector('[data-close]').onclick=close;
-modal.addEventListener('click',e=>{const next=e.target.closest('[data-mode]')?.dataset.mode;if(!next)return;if(next===active){close();return;}if(!confirm('מעבר לגרסה אחרת יטען את הממלכה מחדש. להמשיך?'))return;try{localStorage.setItem(key,next)}catch(e){}const u=new URL(files[next],location.href);u.search=location.search;u.hash=location.hash;u.searchParams.set('nasaDual',next);u.searchParams.set('nasaRelease','v23');location.replace(u.href);});
+modal.addEventListener('click',e=>{const next=e.target.closest('[data-mode]')?.dataset.mode;if(!next)return;if(next===active){close();return;}if(!confirm('מעבר לגרסה אחרת יטען את הממלכה מחדש. להמשיך?'))return;try{localStorage.setItem(key,next)}catch(e){}const u=new URL(files[next],location.href);u.search=location.search;u.hash=location.hash;u.searchParams.set('nasaDual',next);u.searchParams.set('nasaSwitch','1');u.searchParams.set('nasaRelease','v23r2');location.replace(u.href);});
 modal.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
 // The game starts directly; settings open only on a deliberate click.
 })();
