@@ -753,6 +753,10 @@ if(v1042ResetRequested){
  if(nasaStart){nasaStart.position={x:0,z:10.8,yaw:Math.PI,state:'outside'};nasaStart.showOpening=false;}
 }
 let nasaPaused=Boolean(nasaStart);
+// A renderer switch reloads the active cinema iframe; the parent only sends
+// resume on the first entrance. Preserve its existing active/paused state.
+if(nasaStart){try{const frame=window.frameElement;if(frame?.id==='v86-nasa-frame'&&frame.ownerDocument.getElementById('v86-nasa-layer')?.classList.contains('active'))nasaPaused=false;}catch(_error){}}
+
 addEventListener('message',e=>{
  if(isCinemaMessage(e)&&e.data.type==='kingdom-nasa-pause')nasaPaused=Boolean(e.data.paused);
 });
