@@ -1,6 +1,6 @@
 <!doctype html><html lang="he" dir="rtl"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#372449"><title>ממלכת התבונה – מפת הממלכות V17</title>
+<meta name="theme-color" content="#372449"><title>ממלכת התבונה – מפת הממלכות V18</title>
 <style>
 :root{font-family:Arial,"Noto Sans Hebrew",sans-serif;color:#fff7e6;--gold:#f7dca7;--plum:#3b284e}
 *{box-sizing:border-box}
@@ -98,6 +98,13 @@ main{position:relative;overflow:hidden;background:radial-gradient(ellipse at 50%
 .new-landmark.factor .destination-art{transition:none}
 .new-landmark.factor .name{top:0%}
 @media(hover:hover) and (pointer:fine){.factor:hover .name{background:linear-gradient(150deg,#758e7f,#4c6a65)}}
+/* V18 – portrait-only plaque correction. Move the creation plaque to the clear grass beside its crystal, below the workshop's footprint. */
+@media (orientation:portrait) and (max-width:900px){
+ #outsideStage .creation .name{top:calc(6% + 4px);left:96%;transform:translateX(-50%)}
+ @container (max-width:430px){
+  #outsideStage .creation .name{left:102%}
+ }
+}
 </style></head><body>
 <header><span aria-hidden="true"></span><div class="brand"><span class="crown" aria-hidden="true">♛</span><strong id="title">ממלכת התבונה</strong></div><div class="nav">
 <a class="navbtn site" id="site" href="https://idanahvan.my.canva.site/" target="_blank" rel="noopener">האתר הראשי</a>
